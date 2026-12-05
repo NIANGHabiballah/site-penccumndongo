@@ -413,8 +413,7 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
     if (edition.id === this.editionActive?.id) return;
     this.editionActive = edition;
     this.currentView = 'accueil';
-    this.mesSoumissions = [];
-    this.stats = {};
+    // Ne pas vider les données immédiatement — elles seront remplacées à l'arrivée des nouvelles
     this.classement = {};
     this.certificats = [];
     this.historique = [];
