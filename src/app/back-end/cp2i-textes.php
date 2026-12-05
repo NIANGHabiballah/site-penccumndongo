@@ -137,8 +137,9 @@ function getAllTexts($editionId = null) {
     if ($editionId === null) {
         // Retourner tous les textes de toutes éditions (pour stats multi-éditions)
         $stmt = $db->prepare("
-            SELECT t.id, t.titre, t.contenu, t.langue, t.theme, t.nb_vers, t.statut, t.note, t.commentaire, t.created_at, t.edition_id,
-                   u.nom, u.prenom, u.email
+            SELECT t.id, t.user_id, t.titre, t.contenu, t.langue, t.theme, t.nb_vers, t.statut, t.note, t.commentaire, t.created_at, t.edition_id,
+                   u.nom, u.prenom, u.email,
+                   (SELECT COUNT(*) FROM cp2i_evaluations e WHERE e.texte_id = t.id) AS nb_evaluations
             FROM cp2i_textes t
             JOIN cp2i_users u ON t.user_id = u.id
             ORDER BY t.edition_id ASC, t.created_at DESC
@@ -146,8 +147,9 @@ function getAllTexts($editionId = null) {
         $stmt->execute();
     } else {
         $stmt = $db->prepare("
-            SELECT t.id, t.titre, t.contenu, t.langue, t.theme, t.nb_vers, t.statut, t.note, t.commentaire, t.created_at, t.edition_id,
-                   u.nom, u.prenom, u.email
+            SELECT t.id, t.user_id, t.titre, t.contenu, t.langue, t.theme, t.nb_vers, t.statut, t.note, t.commentaire, t.created_at, t.edition_id,
+                   u.nom, u.prenom, u.email,
+                   (SELECT COUNT(*) FROM cp2i_evaluations e WHERE e.texte_id = t.id) AS nb_evaluations
             FROM cp2i_textes t
             JOIN cp2i_users u ON t.user_id = u.id
             WHERE t.edition_id = ?

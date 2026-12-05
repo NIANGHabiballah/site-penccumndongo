@@ -20,19 +20,22 @@ try {
     // Récupérer toutes les évaluations pour ce texte_id
     $stmt = $db->prepare("
         SELECT 
-            id,
-            texte_id,
-            correcteur_id,
-            pertinence,
-            coherence,
-            correction,
-            presentation,
-            note_totale,
-            remarques,
-            created_at
-        FROM cp2i_evaluations 
-        WHERE texte_id = ? 
-        ORDER BY created_at ASC
+            e.id,
+            e.texte_id,
+            e.correcteur_id,
+            u.prenom AS correcteur_prenom,
+            u.nom AS correcteur_nom,
+            e.pertinence,
+            e.coherence,
+            e.correction,
+            e.presentation,
+            e.note_totale,
+            e.remarques,
+            e.created_at
+        FROM cp2i_evaluations e
+        LEFT JOIN cp2i_users u ON e.correcteur_id = u.id
+        WHERE e.texte_id = ? 
+        ORDER BY e.created_at ASC
     ");
     
     $stmt->execute([$texte_id]);

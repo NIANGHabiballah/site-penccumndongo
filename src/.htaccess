@@ -6,6 +6,12 @@
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
+# Transmettre le header Authorization à PHP (bloqué par LiteSpeed par défaut)
+RewriteEngine On
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+
 # HTTPS Redirect et normalisation domaine
 RewriteEngine On
 
@@ -62,6 +68,12 @@ RewriteRule ^cgv/$ /cgv [L,R=301]
 
 
 
+
+# Autoriser explicitement les images statiques (évite le blocage WAF Hostinger)
+<FilesMatch "\.(jpg|jpeg|png|gif|webp|svg|ico)$">
+    Require all granted
+    Header unset X-Frame-Options
+</FilesMatch>
 
 # Angular routing
 RewriteEngine On

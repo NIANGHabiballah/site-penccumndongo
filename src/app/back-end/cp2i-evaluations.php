@@ -127,7 +127,7 @@ function saveEvaluation($user, $data) {
     $coherence = $data['coherence'] ?? 0;
     $correction = $data['correction'] ?? 0;
     $presentation = $data['presentation'] ?? 0;
-    $note = $data['note'] ?? ($pertinence + $coherence + $correction + $presentation);
+    $note = $pertinence + $coherence + $correction + $presentation;
     $commentaire = $data['commentaire'] ?? '';
     $statut = $data['statut'] ?? 'en_attente';
     

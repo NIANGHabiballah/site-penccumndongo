@@ -27,6 +27,13 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   editionActive: any = null;
   editionCourante: any = null;
   showEditionSelector = false;
+  private _loadToken = 0; // token incrémenté à chaque loadData, invalide les réponses obsolètes
+  private _loadTimers: any[] = [];
+
+  private clearLoadTimers() {
+    this._loadTimers.forEach(t => clearTimeout(t));
+    this._loadTimers = [];
+  }
 
   stats: any = {};
   users: any[] = [];
@@ -139,7 +146,18 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   }
 
   // Participants de l'édition active (pour les KPIs du tableau de bord)
+  // Utilise classementData comme source primaire (arrive avant textes)
   get participantsEditionActive() {
+    // Source 1 : classement (arrive en ~300ms, avant textes)
+    if (this.classementData.length > 0) {
+      return Array.from({ length: this.classementData.length });
+    }
+    // Source 2 : textes (user_id uniques)
+    if (this.textes.length > 0) {
+      const uniqueIds = new Set(this.textes.map(t => t.user_id).filter(id => id));
+      if (uniqueIds.size > 0) return Array.from({ length: uniqueIds.size });
+    }
+    // Fallback sur users filtrés par date d'inscription
     const num = this.editionActive?.numero ?? 4;
     if (num === 4) return this.participantsEdition4;
     if (num === 3) return this.participantsEdition3;
@@ -465,33 +483,34 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.subscriptions.forEach(sub => sub.unsubscribe());
+    this.clearLoadTimers();
     if (this.chatCheckInterval) {
       clearInterval(this.chatCheckInterval);
     }
   }
 
   loadEditions() {
+    console.log('[Admin][loadEditions] Début');
     this.cp2iApi.getEditions().subscribe({
       next: (data) => {
         if (data.success) {
           this.editions = data.editions || [];
           this.editionCourante = this.editions.find((e: any) => e.is_active) || this.editions[this.editions.length - 1];
           this.editionActive = this.editionCourante;
+          console.log('[Admin][loadEditions] éditions:', this.editions.map((e:any) => `${e.numero}(id=${e.id},active=${e.is_active})`));
+          console.log('[Admin][loadEditions] editionActive:', this.editionActive?.numero, '| id:', this.editionActive?.id);
           this.applyEditionSchedule(this.editionActive);
           this.loadSettingsForEdition(this.editionActive.numero);
-          if (this.editions.length > 1) {
-            this.showEditionSelector = true;
-          }
           this.loadData();
         } else {
-          this.editionActive = { id: 4, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
+          this.editionActive = { id: 2, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
           this.applyEditionSchedule(this.editionActive);
           this.loadSettingsForEdition(4);
           this.loadData();
         }
       },
       error: () => {
-        this.editionActive = { id: 4, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
+        this.editionActive = { id: 2, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
         this.applyEditionSchedule(this.editionActive);
         this.loadSettingsForEdition(4);
         this.loadData();
@@ -533,13 +552,18 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
 
   switchEdition(edition: any) {
     if (edition.id === this.editionActive?.id) return;
+    console.log('[Admin][switchEdition] → édition:', edition.numero, '| id:', edition.id);
+    // Annuler tous les timers en cours (comme clearLoadTimers du participant)
+    this.clearLoadTimers();
     this.editionActive = edition;
+    // Vider immédiatement les données de l'édition précédente
+    this.textes = [];
+    this.classementData = [];
+    this.affectations = [];
+    this.participantsWithDetailedNotes = [];
+    this.stats = {};
     this.applyEditionSchedule(edition);
     this.loadSettingsForEdition(edition.numero);
-    this.textes = [];
-    this.users = [];
-    this.affectations = [];
-    this.stats = {};
     this.loadData();
   }
 
@@ -553,6 +577,9 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
 
   loadData() {
     const edNum = this.editionActive?.numero ?? null;
+    const token = ++this._loadToken; // invalide toutes les réponses des appels précédents
+    console.log('[Admin][loadData] Début — édition:', edNum, '| id:', this.editionActive?.id, '| token:', token);
+    console.time(`[Admin][loadData] durée édition ${edNum}`);
     // Réinitialiser correcteurs_stats pour forcer le rechargement depuis le backend
     this.stats.correcteurs_stats = null;
     this.stats.total_affectations = null;
@@ -578,16 +605,19 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     const statsUrl = `${this.cp2iApi['baseUrl']}/cp2i-dashboard.php?action=stats${edNum ? '&edition_id=' + edNum : ''}`;
     this.http.get(statsUrl, { headers: this.getHeaders() }).subscribe({
       next: (data: any) => {
+        if (this._loadToken !== token) return;
+        console.log('[Admin][stats] reçu — total_textes:', data.stats?.total_textes, '| note_moyenne:', data.stats?.note_moyenne);
         if (data.stats) {
-          // Exclure les stats d'affectation — getDashboardStats fait autorité
-          const { total_affectations, affectations_terminees, affectations_restantes, correcteurs_stats, ...otherStats } = data.stats;
+          // Exclure les compteurs de textes : ils viennent de calculateStatsFromTexts() (source guardée)
+          const { total_affectations, affectations_terminees, affectations_restantes, correcteurs_stats,
+                  total_textes, textes_acceptes, textes_refuses, textes_en_attente, ...otherStats } = data.stats;
           this.stats = { ...this.stats, ...otherStats };
         }
         if (data.stats_langues) {
           this.stats.stats_langues = data.stats_langues;
         }
       },
-      error: (error) => console.error('Erreur stats dashboard:', error)
+      error: (error) => console.error('[Admin][stats] erreur:', error)
     });
     
     this.calculateStatsFromTexts();
@@ -595,15 +625,17 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     // Charger tous les utilisateurs (toutes éditions) pour les KPIs globaux
     this.cp2iApi.getUsers().subscribe({
       next: (data) => {
+        if (this._loadToken !== token) return;
         this.users = data?.users || [];
         this.filteredUsers = [...this.users];
         this.participants = this.users.filter(u => u.role === 'participant');
         this.correcteurs = this.users.filter(u => u.role === 'correcteur');
+        console.log('[Admin][users] reçus — total:', this.users.length, '| participants:', this.participants.length, '| correcteurs:', this.correcteurs.length);
         this.initializeVisibilityArrays();
         this.updateCorrectorsVisibilityArray();
       },
       error: (error) => {
-        console.error('Erreur utilisateurs:', error);
+        console.error('[Admin][users] erreur:', error);
         this.users = [];
         this.filteredUsers = [];
         this.participants = [];
@@ -614,11 +646,12 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     // Charger les affectations filtrées par édition active
     this.cp2iApi.getUsers(edNum).subscribe({
       next: (data) => {
+        if (this._loadToken !== token) return;
         this.affectations = data?.affectations || [];
-        // Attendre que textes soit aussi chargé avant de générer les stats
+        console.log('[Admin][affectations] reçues — nb:', this.affectations.length, '| édition:', edNum);
         if (this.textes.length > 0) this.generateAffectationStats();
       },
-      error: () => { this.affectations = []; }
+      error: (e) => { console.error('[Admin][affectations] erreur:', e); this.affectations = []; }
     });
     
     // Charger tous les textes toutes éditions (pour stats multi-éditions)
@@ -630,27 +663,30 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     // Charger tous les textes avec évaluations
     this.cp2iApi.getAllTexts(edNum).subscribe({
       next: (data) => {
+        if (this._loadToken !== token) {
+          console.warn('[Admin][textes] réponse ignorée — token obsolète (reçu pour édition', edNum, ')');
+          return;
+        }
         this.textes = data.textes || [];
-        // Le champ theme est maintenant supporté par l'API
+        console.log('[Admin][textes] reçus — nb:', this.textes.length, '| édition:', edNum,
+          '| acceptés:', this.textes.filter(t=>t.statut==='accepte').length,
+          '| refusés:', this.textes.filter(t=>t.statut==='refuse').length,
+          '| en_attente:', this.textes.filter(t=>t.statut==='en_attente').length);
         this.filteredTextes = [...this.textes];
         this.filteredTexts = [...this.textes];
         this.applyEvaluationFilters();
-        
-        // Charger les évaluations détaillées pour chaque texte après un délai
-        setTimeout(() => {
-          this.loadDetailedEvaluations();
-        }, 1000);
-        
         this.calculateStatsFromTexts();
-        // Générer les stats d'affectation immédiatement
         this.generateAffectationStats();
-        setTimeout(() => {
-          this.calculateStatsFromTexts();
-          this.generateAffectationStats();
-          this.cdr.detectChanges();
-        }, 500);
+        this._loadTimers.push(setTimeout(() => {
+          if (this._loadToken !== token) return;
+          this.loadDetailedEvaluations(token);
+        }, 1000));
+        if (this._loadToken === token) {
+          this.loadDetailedNotesForAllParticipants(token);
+        }
+        console.timeEnd(`[Admin][loadData] durée édition ${edNum}`);
       },
-      error: (error) => console.error('Erreur textes:', error)
+      error: (error) => console.error('[Admin][textes] erreur:', error)
     });
     
     // Charger tous les comptes avec mots de passe
@@ -681,6 +717,9 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     // Charger les statistiques d'affectation depuis l'API dédiée
     this.cp2iApi.getDashboardStats(edNum).subscribe({
       next: (data: any) => {
+        if (this._loadToken !== token) return;
+        console.log('[Admin][dashboardStats] reçu — total_affectations:', data.stats?.total_affectations,
+          '| correcteurs_stats nb:', data.correcteurs_stats?.length);
         if (data.stats) {
           this.stats = { ...this.stats, ...data.stats };
         }
@@ -689,7 +728,7 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
         }
       },
       error: (error) => {
-        console.error('Erreur stats admin:', error);
+        console.error('[Admin][dashboardStats] erreur:', error);
         this.generateAffectationStats();
       }
     });
@@ -698,12 +737,9 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     this.startChatNotificationCheck();
     
     // Charger le classement
-    this.loadClassement();
+    this.loadClassement(token);
     
-    // Charger les notes détaillées pour tous les participants
-    setTimeout(() => {
-      this.loadDetailedNotesForAllParticipants();
-    }, 1500);
+    // loadDetailedNotesForAllParticipants est appelé dans le callback getAllTexts (textes à jour)
   }
   
   startChatNotificationCheck() {
@@ -1828,11 +1864,20 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     return 'N/A';
   }
   
-  loadDetailedEvaluations() {
+  loadDetailedEvaluations(token?: number) {
     const editionId = this.editionActive?.numero ?? 4;
+    const guardToken = token ?? this._loadToken;
+    console.log('[Admin][loadDetailedEvaluations] appel — édition:', editionId);
     this.cp2iApi.getAllEvaluationsByEdition(editionId).subscribe({
       next: (data: any) => {
+        if (this._loadToken !== guardToken) {
+          console.warn('[Admin][loadDetailedEvaluations] ignoré — token obsolète');
+          return;
+        }
         const grouped: Record<number, any[]> = data.evaluations || {};
+        const nbTextes = Object.keys(grouped).length;
+        const nbEvals = Object.values(grouped).reduce((s, arr) => s + arr.length, 0);
+        console.log('[Admin][loadDetailedEvaluations] reçu — textes avec évals:', nbTextes, '| total évals:', nbEvals);
         this.textes.forEach(texte => {
           texte.real_evaluations = grouped[texte.id] || [];
           texte.detailed_evaluations = grouped[texte.id] || [];
@@ -1842,7 +1887,7 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
       },
       error: (error) => {
-        console.error('Erreur chargement évaluations:', error);
+        console.error('[Admin][loadDetailedEvaluations] erreur:', error);
       }
     });
   }
@@ -2248,13 +2293,18 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   
   classementData: any[] = [];
   
-  loadClassement() {
-    this.cp2iApi.getClassement().subscribe({
+  loadClassement(token?: number) {
+    const editionId = this.editionActive?.numero ?? 4;
+    const guardToken = token ?? this._loadToken;
+    console.log('[Admin][loadClassement] appel — édition:', editionId);
+    this.cp2iApi.getClassement(editionId).subscribe({
       next: (data) => {
+        if (this._loadToken !== guardToken) return;
         this.classementData = data.participants || [];
+        console.log('[Admin][loadClassement] reçu — nb participants:', this.classementData.length);
       },
       error: (error) => {
-        console.error('Erreur classement:', error);
+        console.error('[Admin][loadClassement] erreur:', error);
         this.classementData = [];
       }
     });
@@ -2264,7 +2314,10 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   participantsWithDetailedNotes: any[] = [];
   participantDetailsVisible: boolean[] = [];
   
-  loadDetailedNotesForAllParticipants() {
+  loadDetailedNotesForAllParticipants(token?: number) {
+    const editionId = this.editionActive?.numero ?? 4;
+    const guardToken = token ?? this._loadToken;
+    console.log('[Admin][loadDetailedNotes] début — édition:', editionId, '| textes:', this.textes.length);
     const participantsMap = new Map();
 
     this.textes.forEach(texte => {
@@ -2300,10 +2353,11 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
 
     // 1 seul appel HTTP pour toutes les évaluations de l'édition
-    const editionId = this.editionActive?.numero ?? 4;
     this.cp2iApi.getAllEvaluationsByEdition(editionId).subscribe({
       next: (data) => {
+        if (this._loadToken !== guardToken) return;
         const grouped: Record<number, any[]> = data.evaluations || {};
+        console.log('[Admin][loadDetailedNotes] évals reçues — participants:', this.participantsWithDetailedNotes.length);
         this.participantsWithDetailedNotes.forEach(participant => {
           participant.textes.forEach((texte: any) => {
             texte.detailed_evaluations = grouped[texte.id] || [];

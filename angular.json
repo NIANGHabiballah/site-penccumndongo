@@ -25,6 +25,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": ".htaccess",
+                "input": "public",
+                "output": "/"
               }
             ],
             "styles": [
@@ -56,7 +61,7 @@
           "configurations": {
             "production": {
               "budgets": [
-                 {
+                {
                   "type": "initial",
                   "maximumWarning": "2mb",
                   "maximumError": "3mb"

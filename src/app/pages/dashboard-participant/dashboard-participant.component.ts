@@ -380,23 +380,17 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
         if (data.success) {
           this.editions = data.editions || [];
           this.editionCourante = this.editions.find((e: any) => e.is_active) || this.editions[this.editions.length - 1];
-
-          // Si le participant a plusieurs éditions → afficher le sélecteur
-          // Si une seule édition (ou aucune) → aller directement au dashboard
-          if (this.editions.length > 1) {
-            this.showEditionSelector = true;
-          } else {
-            this.editionActive = this.editionCourante;
-            this.loadData();
-          }
+          // Toujours démarrer sur l'édition active (courante), sans sélecteur
+          this.editionActive = this.editionCourante;
+          this.updateThemesAffiches();
+          this.loadData();
         } else {
-          // Fallback : édition active par défaut
-          this.editionActive = { id: 4, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
+          this.editionActive = { id: 2, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
           this.loadData();
         }
       },
       error: () => {
-        this.editionActive = { id: 4, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
+        this.editionActive = { id: 2, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
         this.loadData();
       }
     });
@@ -413,10 +407,6 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
     if (edition.id === this.editionActive?.id) return;
     this.editionActive = edition;
     this.currentView = 'accueil';
-    // Ne pas vider les données immédiatement — elles seront remplacées à l'arrivée des nouvelles
-    this.classement = {};
-    this.certificats = [];
-    this.historique = [];
     this.updateThemesAffiches();
     this.loadData();
   }
@@ -553,18 +543,20 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
 
   loadData() {
     this.clearLoadTimers();
-    console.log('[LoadData] Début chargement - édition:', this.editionActive?.numero, '| user:', this.currentUser?.id);
-    console.time('[LoadData] durée totale');
+    const editionNumero = this.editionActive?.numero;
     this.loadDataFallback();
     this.calculateDeadline();
     this.loadTimers.push(setTimeout(() => {
-      console.log('[LoadData] Lancement classement + certificats (1s)');
-      this.loadClassement();
-      this.loadCertificats();
+      // Vérifier que l'édition n'a pas changé entre-temps
+      if (this.editionActive?.numero === editionNumero) {
+        this.loadClassement();
+        this.loadCertificats();
+      }
     }, 1000));
     this.loadTimers.push(setTimeout(() => {
-      console.log('[LoadData] Lancement historique (2s)');
-      this.loadHistorique();
+      if (this.editionActive?.numero === editionNumero) {
+        this.loadHistorique();
+      }
     }, 2000));
   }
   
@@ -752,38 +744,29 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   
   loadClassement() {
     const editionId = this.editionActive?.numero ?? this.editionActive?.id;
-    console.log('[Classement] editionActive:', this.editionActive);
-    console.log('[Classement] editionId envoyé:', editionId);
-    console.log('[Classement] currentUser:', this.currentUser);
+    const editionSnapshot = editionId;
     this.cp2iApi.getClassement(editionId).subscribe({
       next: (data) => {
-        console.log('[Classement] réponse serveur:', data);
+        // Ignorer la réponse si l'édition a changé entre-temps
+        if (this.editionActive?.numero !== editionSnapshot && this.editionActive?.id !== editionSnapshot) return;
         if (data.success && data.participants) {
           const participants = data.participants;
           const monUserId = this.currentUser?.id;
           const totalTextes = data.total_textes || participants.length;
-          console.log('[Classement] monUserId:', monUserId, '| total_textes:', totalTextes, '| nb participants:', participants.length);
-
           const moi = participants.find((p: any) => p.user_id == monUserId);
-          console.log('[Classement] moi trouvé:', moi);
-
           if (!moi || moi.note_moyenne === null || moi.note_moyenne === undefined) {
-            console.log('[Classement] → En cours (pas de note)');
             this.classement = { position: null, total: totalTextes, enCours: true };
           } else {
             const position = participants
               .filter((p: any) => p.note_moyenne !== null && p.note_moyenne !== undefined)
               .findIndex((p: any) => p.user_id == monUserId) + 1;
-            console.log('[Classement] → position:', position);
             this.classement = { position: position || null, total: totalTextes, enCours: false };
           }
         } else {
-          console.warn('[Classement] réponse invalide:', data);
           this.classement = { position: null, total: 0, enCours: true };
         }
       },
-      error: (error) => {
-        console.error('[Classement] erreur HTTP:', error);
+      error: () => {
         this.classement = { position: null, total: 0, enCours: true };
       }
     });
@@ -843,12 +826,16 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   }
   
   loadEvaluationsDetaillees() {
+    if (this.mesSoumissions.length === 0) {
+      this.calculateRealStats();
+      return;
+    }
+    const editionRef = this.getEditionRef();
     this.mesSoumissions.forEach(texte => {
       if (texte.id) {
         this.cp2iApi.getEvaluationsForTexte(texte.id).subscribe({
           next: (evaluations) => {
-            console.timeEnd('[Fallback] evaluations');
-            console.log('[EvalDetaillees] texte', texte.id, '→', evaluations?.length, 'eval(s)');
+            if (this.getEditionRef() !== editionRef) return;
             if (evaluations && evaluations.length > 0) {
               texte.corrections = evaluations.map((evaluation: any) => ({
                 id: evaluation.id,
@@ -861,17 +848,10 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
                 commentaires: evaluation.remarques,
                 correcteur_id: evaluation.correcteur_id
               }));
-              console.log('[EvalDetaillees] corrections mappées:', texte.corrections.length);
-            } else {
-              console.warn('[EvalDetaillees] aucune évaluation pour texte', texte.id);
             }
-            console.timeEnd('[LoadData] durée totale');
             this.calculateRealStats();
           },
-          error: (error) => {
-            console.warn('[EvalDetaillees] erreur texte', texte.id, ':', error);
-            this.calculateRealStats();
-          }
+          error: () => this.calculateRealStats()
         });
       }
     });
@@ -1517,7 +1497,6 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
       textes_en_attente: this.mesSoumissions.filter(t => t.statut === 'en_attente' || t.statut === 'brouillon').length,
       note_moyenne: this.calculateAverageNote()
     };
-    console.log('[Stats] calculées:', this.stats);
   }
   
   calculateAverageNote(): number | null {
@@ -1572,20 +1551,15 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   }
   
   loadDataFallback() {
-    console.log('[Fallback] Chargement textes - éditionRef:', this.getEditionRef());
-    console.time('[Fallback] textes');
-    this.cp2iApi.getUserTexts(this.getEditionRef()).subscribe({
+    const editionRef = this.getEditionRef();
+    this.cp2iApi.getUserTexts(editionRef).subscribe({
       next: (data) => {
-        console.timeEnd('[Fallback] textes');
-        this.mesSoumissions = data.textes || [];
-        console.log('[Fallback] textes reçus:', this.mesSoumissions.length, this.mesSoumissions.map((t:any) => t.id));
-        this.mesSoumissions = this.mesSoumissions.slice(0, 1);
-        console.log('[Fallback] après slice(0,1):', this.mesSoumissions.length);
-        console.time('[Fallback] evaluations');
+        // Ignorer si l'édition a changé
+        if (this.getEditionRef() !== editionRef) return;
+        this.mesSoumissions = (data.textes || []).slice(0, 1);
         this.loadEvaluationsDetaillees();
       },
-      error: (error) => {
-        console.error('[Fallback] erreur textes:', error);
+      error: () => {
         this.mesSoumissions = [];
         this.calculateRealStats();
       }

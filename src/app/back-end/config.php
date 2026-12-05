@@ -66,6 +66,14 @@ function verifyToken() {
     } elseif (isset($headers['authorization'])) {
         $token = $headers['authorization'];
     }
+
+    // Fallback LiteSpeed/Hostinger : Authorization bloqué par le serveur
+    if (!$token && !empty($_SERVER['HTTP_AUTHORIZATION'])) {
+        $token = $_SERVER['HTTP_AUTHORIZATION'];
+    }
+    if (!$token && !empty($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
+        $token = $_SERVER['REDIRECT_HTTP_AUTHORIZATION'];
+    }
     
     if (!$token || strpos($token, 'Bearer ') !== 0) {
         http_response_code(401);
