@@ -72,23 +72,23 @@ export class GestionFinanciereComponent implements OnInit {
   showToastFlag = false;
 
   readonly CATEGORIES_ENTREES = [
-    { value: 'parrain',       label: 'Parrain',                  icon: '🤝' },
-    { value: 'sponsor',       label: 'Sponsor',                  icon: '🏢' },
-    { value: 'soutien',       label: 'Lettre de soutien',        icon: '💌' },
-    { value: 'coordination',  label: 'Équipe de coordination',   icon: '👥' },
-    { value: 'autre',         label: 'Autre',                    icon: '📦' },
+    { value: 'parrain',       label: 'Parrain' },
+    { value: 'sponsor',       label: 'Sponsor' },
+    { value: 'soutien',       label: 'Lettre de soutien' },
+    { value: 'coordination',  label: 'Équipe de coordination' },
+    { value: 'autre',         label: 'Autre' },
   ];
 
   readonly CATEGORIES_DEPENSES = [
-    { value: 'prestations',    label: 'Prestations artistiques',  icon: '🎭' },
-    { value: 'photo_video',    label: 'Photo / Vidéo',            icon: '📸' },
-    { value: 'trophees',       label: 'Trophées & Médailles',     icon: '🏆' },
-    { value: 'restauration',   label: 'Restauration & Cocktail',  icon: '🍽️' },
-    { value: 'impression',     label: 'Impression & Tableaux',    icon: '🖨️' },
-    { value: 'transport',      label: 'Transport',                icon: '🚗' },
-    { value: 'logistique',     label: 'Logistique & Salle',       icon: '🏛️' },
-    { value: 'prix_financiers',label: 'Prix financiers',          icon: '💰' },
-    { value: 'divers',         label: 'Divers',                   icon: '📋' },
+    { value: 'prestations',    label: 'Prestations artistiques' },
+    { value: 'photo_video',    label: 'Photo / Vidéo' },
+    { value: 'trophees',       label: 'Trophées & Médailles' },
+    { value: 'restauration',   label: 'Restauration & Cocktail' },
+    { value: 'impression',     label: 'Impression & Tableaux' },
+    { value: 'transport',      label: 'Transport' },
+    { value: 'logistique',     label: 'Logistique & Salle' },
+    { value: 'prix_financiers',label: 'Prix financiers' },
+    { value: 'divers',         label: 'Divers' },
   ];
 
   constructor(
@@ -99,9 +99,6 @@ export class GestionFinanciereComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    if (!this.cp2iApi.isAuthenticated()) { this.router.navigate(['/cp2i']); return; }
-    const user = this.cp2iApi.getCurrentUser();
-    if (user?.role !== 'admin') { this.router.navigate(['/cp2i']); return; }
     this.loadEditions();
   }
 
@@ -288,11 +285,6 @@ export class GestionFinanciereComponent implements OnInit {
   getCategorieLabel(value: string, type: 'entree' | 'depense'): string {
     const list = type === 'entree' ? this.CATEGORIES_ENTREES : this.CATEGORIES_DEPENSES;
     return list.find(c => c.value === value)?.label ?? value;
-  }
-
-  getCategorieIcon(value: string, type: 'entree' | 'depense'): string {
-    const list = type === 'entree' ? this.CATEGORIES_ENTREES : this.CATEGORIES_DEPENSES;
-    return list.find(c => c.value === value)?.icon ?? '📦';
   }
 
   getStatutClass(statut: string): string {

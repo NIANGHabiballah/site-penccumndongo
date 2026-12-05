@@ -24,6 +24,7 @@ import { PolitiqueConfidentialiteComponent } from './pages/politique-confidentia
 import { CgvComponent } from './pages/cgv/cgv.component';
 import { SecurityGuard } from './guards/security.guard';
 import { AuthGuard } from './guards/auth.guard';
+import { AdminGuard } from './guards/admin.guard';
 import { DashboardAdminComponent } from './pages/dashboard-admin/dashboard-admin.component';
 import { DashboardCorrecteurComponent } from './pages/dashboard-correcteur/dashboard-correcteur.component';
 import { DashboardParticipantComponent } from './pages/dashboard-participant/dashboard-participant.component';
@@ -110,8 +111,7 @@ export const routes: Routes = [
   { path: 'admin-formations', component: AdminFormationsComponent },
 
   // Interface gestion financière CP2i
-  { path: 'admin/finance', component: GestionFinanciereComponent, canActivate: [AuthGuard],
-    data: { role: 'admin' } },
+  { path: 'admin/finance', component: GestionFinanciereComponent, canActivate: [AdminGuard] },
   
   // Routes de récupération de mot de passe
   { path: 'forgot-password', component: ChangePasswordComponent },
