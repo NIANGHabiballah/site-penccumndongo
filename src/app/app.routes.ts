@@ -41,6 +41,7 @@ import { AdminChatComponent } from './pages/admin-chat/admin-chat.component';
 import { VerifyCertificateComponent } from './pages/verify-certificate/verify-certificate.component';
 import { PresencePencboostComponent } from './pages/presence-pencboost/presence-pencboost.component';
 import { AdminFormationsComponent } from './pages/admin-formations/admin-formations.component';
+import { GestionFinanciereComponent } from './pages/gestion-financiere/gestion-financiere.component';
 
 export const routes: Routes = [
   { path: '', component: AccueilComponent },
@@ -107,6 +108,9 @@ export const routes: Routes = [
 
   // Interface admin formations (Penc'Boost + Infographie)
   { path: 'admin-formations', component: AdminFormationsComponent },
+
+  // Interface gestion financière CP2i
+  { path: 'admin/finance', component: GestionFinanciereComponent, canActivate: [AuthGuard] },
   
   // Routes de récupération de mot de passe
   { path: 'forgot-password', component: ChangePasswordComponent },

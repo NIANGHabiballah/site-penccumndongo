@@ -1,0 +1,474 @@
+<div class="finance-wrapper">
+
+  <!-- ── HEADER ─────────────────────────────────────────────────────────── -->
+  <header class="finance-header">
+    <div class="header-left">
+      <div class="header-icon">💰</div>
+      <div>
+        <h1>Gestion Financière</h1>
+        <p>CP2i — Cérémonie de remise des prix · 4<sup>e</sup> édition · 26 déc. 2026</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <!-- Sélecteur d'édition -->
+      <div class="edition-selector">
+        <span class="edition-label">Édition :</span>
+        <select (change)="switchEdition(editions[$any($event.target).selectedIndex])" class="edition-select">
+          <option *ngFor="let ed of editions" [value]="ed.id" [selected]="ed.id === editionActive?.id">
+            {{ ed.label || (ed.numero + 'e édition') }}
+          </option>
+        </select>
+      </div>
+      <button class="btn-export" (click)="exportCSV()">⬇ Export CSV</button>
+    </div>
+  </header>
+
+  <!-- ── NAVIGATION ─────────────────────────────────────────────────────── -->
+  <nav class="finance-nav">
+    <button [class.active]="currentView==='dashboard'" (click)="currentView='dashboard'">
+      📊 Tableau de bord
+    </button>
+    <button [class.active]="currentView==='entrees'" (click)="currentView='entrees'">
+      📥 Rentrées d'argent
+    </button>
+    <button [class.active]="currentView==='depenses'" (click)="currentView='depenses'">
+      📤 Dépenses
+    </button>
+  </nav>
+
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <!-- VUE : TABLEAU DE BORD                                                 -->
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <div *ngIf="currentView==='dashboard'" class="view-content">
+
+    <!-- KPIs principaux -->
+    <div class="kpi-grid">
+      <div class="kpi-card kpi-green">
+        <div class="kpi-icon">✅</div>
+        <div class="kpi-body">
+          <span class="kpi-label">Argent encaissé</span>
+          <span class="kpi-value">{{ formatMontant(kpis.total_encaisse) }}</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-red">
+        <div class="kpi-icon">💸</div>
+        <div class="kpi-body">
+          <span class="kpi-label">Argent dépensé</span>
+          <span class="kpi-value">{{ formatMontant(kpis.total_depense) }}</span>
+        </div>
+      </div>
+      <div class="kpi-card" [class.kpi-green]="kpis.disponible>=0" [class.kpi-red]="kpis.disponible<0">
+        <div class="kpi-icon">🏦</div>
+        <div class="kpi-body">
+          <span class="kpi-label">Disponible</span>
+          <span class="kpi-value">{{ formatMontant(kpis.disponible) }}</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-orange">
+        <div class="kpi-icon">⏳</div>
+        <div class="kpi-body">
+          <span class="kpi-label">Créances (promesses)</span>
+          <span class="kpi-value">{{ formatMontant(kpis.creances) }}</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-blue">
+        <div class="kpi-icon">📋</div>
+        <div class="kpi-body">
+          <span class="kpi-label">Budget prévisionnel</span>
+          <span class="kpi-value">{{ formatMontant(kpis.budget_prevu) }}</span>
+        </div>
+      </div>
+      <div class="kpi-card" [class.kpi-green]="kpis.ecart_budget>=0" [class.kpi-red]="kpis.ecart_budget<0">
+        <div class="kpi-icon">📈</div>
+        <div class="kpi-body">
+          <span class="kpi-label">Écart budget</span>
+          <span class="kpi-value">{{ formatMontant(kpis.ecart_budget) }}</span>
+          <span class="kpi-sub">{{ kpis.taux_realisation }}% réalisé</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barre de progression budget -->
+    <div class="budget-progress-card">
+      <div class="progress-header">
+        <span>Avancement budgétaire</span>
+        <span class="progress-pct">{{ kpis.taux_realisation }}%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" [style.width.%]="kpis.taux_realisation > 100 ? 100 : kpis.taux_realisation"
+             [class.over-budget]="kpis.taux_realisation > 100"></div>
+      </div>
+      <div class="progress-labels">
+        <span>0 FCFA</span>
+        <span>{{ formatMontant(kpis.budget_prevu) }}</span>
+      </div>
+    </div>
+
+    <!-- Deux colonnes : entrées + dépenses par catégorie -->
+    <div class="dashboard-cols">
+
+      <!-- Entrées par catégorie -->
+      <div class="dash-section">
+        <div class="dash-section-header">
+          <h3>📥 Rentrées par catégorie</h3>
+          <button class="btn-add-sm" (click)="currentView='entrees'; openEntreeModal()">+ Ajouter</button>
+        </div>
+        <div *ngIf="entreesParCategorie.length === 0" class="empty-state-sm">Aucune entrée enregistrée</div>
+        <div class="cat-list">
+          <div *ngFor="let cat of entreesParCategorie" class="cat-row">
+            <span class="cat-icon">{{ getCategorieIcon(cat.categorie, 'entree') }}</span>
+            <div class="cat-info">
+              <span class="cat-name">{{ getCategorieLabel(cat.categorie, 'entree') }}</span>
+              <div class="cat-bar-bg">
+                <div class="cat-bar-fill cat-bar-green"
+                     [style.width.%]="kpis.total_encaisse > 0 ? (cat.encaisse / kpis.total_encaisse * 100) : 0"></div>
+              </div>
+            </div>
+            <div class="cat-amounts">
+              <span class="cat-encaisse">{{ formatMontant(cat.encaisse) }}</span>
+              <span class="cat-promesse" *ngIf="cat.promesse > 0">+ {{ formatMontant(cat.promesse) }} promis</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dépenses par catégorie -->
+      <div class="dash-section">
+        <div class="dash-section-header">
+          <h3>📤 Dépenses par catégorie</h3>
+          <button class="btn-add-sm" (click)="currentView='depenses'; openDepenseModal()">+ Ajouter</button>
+        </div>
+        <div *ngIf="depensesParCategorie.length === 0" class="empty-state-sm">Aucune dépense enregistrée</div>
+        <div class="cat-list">
+          <div *ngFor="let cat of depensesParCategorie" class="cat-row">
+            <span class="cat-icon">{{ getCategorieIcon(cat.categorie, 'depense') }}</span>
+            <div class="cat-info">
+              <span class="cat-name">{{ getCategorieLabel(cat.categorie, 'depense') }}</span>
+              <div class="cat-bar-bg">
+                <div class="cat-bar-fill cat-bar-red"
+                     [style.width.%]="kpis.budget_prevu > 0 ? (cat.prevu / kpis.budget_prevu * 100) : 0"></div>
+              </div>
+            </div>
+            <div class="cat-amounts">
+              <span class="cat-prevu">{{ formatMontant(cat.prevu) }} prévu</span>
+              <span class="cat-reel" *ngIf="cat.reel > 0">{{ formatMontant(cat.reel) }} payé</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Budget TDR 4e édition (référence) -->
+    <div class="tdr-card">
+      <h3>📄 Budget de référence — TDR 4<sup>e</sup> édition (660 000 FCFA)</h3>
+      <table class="tdr-table">
+        <thead><tr><th>Poste de dépense</th><th>Montant prévu</th></tr></thead>
+        <tbody>
+          <tr><td>🎭 Prestations (sonorisation, théâtre, déclamation, modérateurs)</td><td>150 000 FCFA</td></tr>
+          <tr><td>📸 Photographe / vidéaste</td><td>50 000 FCFA</td></tr>
+          <tr><td>🏆 Trophées artistiques ×5</td><td>125 000 FCFA</td></tr>
+          <tr><td>🍽️ Restauration cocktail — 200 personnes</td><td>150 000 FCFA</td></tr>
+          <tr><td>🥤 Eau + traiteur (jus et boissons) — 200 personnes</td><td>100 000 FCFA</td></tr>
+          <tr><td>🏅 Médailles personnalisées ×5</td><td>10 000 FCFA</td></tr>
+          <tr><td>📜 Attestations de participation et de reconnaissance</td><td>35 000 FCFA</td></tr>
+          <tr><td>🖼️ Tableaux PVC textes finalistes ×5</td><td>40 000 FCFA</td></tr>
+          <tr class="tdr-total"><td><strong>TOTAL</strong></td><td><strong>660 000 FCFA</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <!-- VUE : RENTRÉES D'ARGENT                                               -->
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <div *ngIf="currentView==='entrees'" class="view-content">
+
+    <div class="view-toolbar">
+      <div class="toolbar-left">
+        <h2>📥 Rentrées d'argent</h2>
+        <div class="summary-chips">
+          <span class="chip chip-green">Encaissé : {{ formatMontant(totalEntreesEncaissees) }}</span>
+        </div>
+      </div>
+      <div class="toolbar-right">
+        <input type="text" placeholder="🔍 Rechercher..." [(ngModel)]="searchTerm" class="search-input">
+        <select [(ngModel)]="filtreStatutEntree" class="filter-select">
+          <option value="all">Tous les statuts</option>
+          <option value="encaisse">Encaissé</option>
+          <option value="promesse">Promesse</option>
+          <option value="annule">Annulé</option>
+        </select>
+        <select [(ngModel)]="filtreCategorieEntree" class="filter-select">
+          <option value="all">Toutes catégories</option>
+          <option *ngFor="let c of CATEGORIES_ENTREES" [value]="c.value">{{ c.icon }} {{ c.label }}</option>
+        </select>
+        <button class="btn-primary" (click)="openEntreeModal()">+ Nouvelle entrée</button>
+      </div>
+    </div>
+
+    <div *ngIf="filteredEntrees.length === 0" class="empty-state">
+      <div class="empty-icon">📭</div>
+      <p>Aucune entrée enregistrée pour cette édition.</p>
+      <button class="btn-primary" (click)="openEntreeModal()">Ajouter la première entrée</button>
+    </div>
+
+    <div class="table-container" *ngIf="filteredEntrees.length > 0">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Catégorie</th>
+            <th>Libellé</th>
+            <th>Montant</th>
+            <th>Statut</th>
+            <th>Date</th>
+            <th>Notes</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let e of filteredEntrees">
+            <td>
+              <span class="cat-badge">
+                {{ getCategorieIcon(e.categorie, 'entree') }} {{ getCategorieLabel(e.categorie, 'entree') }}
+              </span>
+            </td>
+            <td class="libelle-cell">{{ e.libelle }}</td>
+            <td class="montant-cell">{{ formatMontant(e.montant) }}</td>
+            <td><span class="badge" [ngClass]="getStatutClass(e.statut)">{{ getStatutLabel(e.statut) }}</span></td>
+            <td>{{ e.date_entree ? (e.date_entree | date:'dd/MM/yyyy') : '—' }}</td>
+            <td class="notes-cell">{{ e.notes || '—' }}</td>
+            <td class="actions-cell">
+              <button class="btn-icon btn-edit" (click)="openEntreeModal(e)" title="Modifier">✏️</button>
+              <button class="btn-icon btn-delete" (click)="confirmDelete('entree', e.id!)" title="Supprimer">🗑️</button>
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="table-total">
+            <td colspan="2"><strong>Total encaissé</strong></td>
+            <td><strong>{{ formatMontant(totalEntreesEncaissees) }}</strong></td>
+            <td colspan="4"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <!-- VUE : DÉPENSES                                                        -->
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <div *ngIf="currentView==='depenses'" class="view-content">
+
+    <div class="view-toolbar">
+      <div class="toolbar-left">
+        <h2>📤 Dépenses</h2>
+        <div class="summary-chips">
+          <span class="chip chip-red">Dépensé : {{ formatMontant(totalDepensesReelles) }}</span>
+          <span class="chip" [class.chip-green]="ecartBudget>=0" [class.chip-red]="ecartBudget<0">
+            Écart : {{ formatMontant(ecartBudget) }}
+          </span>
+        </div>
+      </div>
+      <div class="toolbar-right">
+        <input type="text" placeholder="🔍 Rechercher..." [(ngModel)]="searchTerm" class="search-input">
+        <select [(ngModel)]="filtreStatutDepense" class="filter-select">
+          <option value="all">Tous les statuts</option>
+          <option value="prevu">Prévu</option>
+          <option value="paye">Payé</option>
+          <option value="annule">Annulé</option>
+        </select>
+        <select [(ngModel)]="filtreCategorieDepense" class="filter-select">
+          <option value="all">Toutes catégories</option>
+          <option *ngFor="let c of CATEGORIES_DEPENSES" [value]="c.value">{{ c.icon }} {{ c.label }}</option>
+        </select>
+        <button class="btn-primary" (click)="openDepenseModal()">+ Nouvelle dépense</button>
+      </div>
+    </div>
+
+    <div *ngIf="filteredDepenses.length === 0" class="empty-state">
+      <div class="empty-icon">📭</div>
+      <p>Aucune dépense enregistrée pour cette édition.</p>
+      <button class="btn-primary" (click)="openDepenseModal()">Ajouter la première dépense</button>
+    </div>
+
+    <div class="table-container" *ngIf="filteredDepenses.length > 0">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Catégorie</th>
+            <th>Libellé</th>
+            <th>Montant prévu</th>
+            <th>Montant réel</th>
+            <th>Écart</th>
+            <th>Statut</th>
+            <th>Date</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let d of filteredDepenses">
+            <td>
+              <span class="cat-badge">
+                {{ getCategorieIcon(d.categorie, 'depense') }} {{ getCategorieLabel(d.categorie, 'depense') }}
+              </span>
+            </td>
+            <td class="libelle-cell">{{ d.libelle }}</td>
+            <td class="montant-cell">{{ formatMontant(d.montant_prevu) }}</td>
+            <td class="montant-cell">{{ d.montant_reel != null ? formatMontant(d.montant_reel) : '—' }}</td>
+            <td class="montant-cell">
+              <span *ngIf="d.montant_reel != null"
+                    [class.text-green]="d.montant_prevu - d.montant_reel >= 0"
+                    [class.text-red]="d.montant_prevu - d.montant_reel < 0">
+                {{ formatMontant(d.montant_prevu - d.montant_reel) }}
+              </span>
+              <span *ngIf="d.montant_reel == null">—</span>
+            </td>
+            <td><span class="badge" [ngClass]="getStatutClass(d.statut)">{{ getStatutLabel(d.statut) }}</span></td>
+            <td>{{ d.date_depense ? (d.date_depense | date:'dd/MM/yyyy') : '—' }}</td>
+            <td class="actions-cell">
+              <button class="btn-icon btn-edit" (click)="openDepenseModal(d)" title="Modifier">✏️</button>
+              <button class="btn-icon btn-delete" (click)="confirmDelete('depense', d.id!)" title="Supprimer">🗑️</button>
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="table-total">
+            <td colspan="2"><strong>Total</strong></td>
+            <td><strong>{{ formatMontant(totalDepensesPrevues) }}</strong></td>
+            <td><strong>{{ formatMontant(totalDepensesReelles) }}</strong></td>
+            <td colspan="4"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <!-- MODAL : ENTRÉE                                                        -->
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" *ngIf="showEntreeModal" (click)="showEntreeModal=false">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ editingEntreeId ? '✏️ Modifier l\'entrée' : '➕ Nouvelle entrée' }}</h3>
+        <button class="modal-close" (click)="showEntreeModal=false">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label>Catégorie *</label>
+          <select [(ngModel)]="entreeForm.categorie" class="form-control">
+            <option *ngFor="let c of CATEGORIES_ENTREES" [value]="c.value">{{ c.icon }} {{ c.label }}</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Libellé *</label>
+          <input type="text" [(ngModel)]="entreeForm.libelle" placeholder="Ex: Soutien CROUS UGB" class="form-control">
+        </div>
+        <div class="form-row">
+          <label>Montant (FCFA) *</label>
+          <input type="number" [(ngModel)]="entreeForm.montant" min="0" class="form-control">
+        </div>
+        <div class="form-row">
+          <label>Statut *</label>
+          <select [(ngModel)]="entreeForm.statut" class="form-control">
+            <option value="promesse">⏳ Promesse (pas encore reçu)</option>
+            <option value="encaisse">✅ Encaissé (reçu)</option>
+            <option value="annule">❌ Annulé</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Date de réception</label>
+          <input type="date" [(ngModel)]="entreeForm.date_entree" class="form-control">
+        </div>
+        <div class="form-row">
+          <label>Notes</label>
+          <textarea [(ngModel)]="entreeForm.notes" rows="2" placeholder="Informations complémentaires..." class="form-control"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" (click)="showEntreeModal=false">Annuler</button>
+        <button class="btn-primary" (click)="saveEntree()">{{ editingEntreeId ? 'Mettre à jour' : 'Enregistrer' }}</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <!-- MODAL : DÉPENSE                                                       -->
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" *ngIf="showDepenseModal" (click)="showDepenseModal=false">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ editingDepenseId ? '✏️ Modifier la dépense' : '➕ Nouvelle dépense' }}</h3>
+        <button class="modal-close" (click)="showDepenseModal=false">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label>Catégorie *</label>
+          <select [(ngModel)]="depenseForm.categorie" class="form-control">
+            <option *ngFor="let c of CATEGORIES_DEPENSES" [value]="c.value">{{ c.icon }} {{ c.label }}</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Libellé *</label>
+          <input type="text" [(ngModel)]="depenseForm.libelle" placeholder="Ex: Trophées artistiques ×5" class="form-control">
+        </div>
+        <div class="form-row form-row-2col">
+          <div>
+            <label>Montant prévu (FCFA) *</label>
+            <input type="number" [(ngModel)]="depenseForm.montant_prevu" min="0" class="form-control">
+          </div>
+          <div>
+            <label>Montant réel (FCFA)</label>
+            <input type="number" [(ngModel)]="depenseForm.montant_reel" min="0" placeholder="Laisser vide si non payé" class="form-control">
+          </div>
+        </div>
+        <div class="form-row">
+          <label>Statut *</label>
+          <select [(ngModel)]="depenseForm.statut" class="form-control">
+            <option value="prevu">📋 Prévu (pas encore payé)</option>
+            <option value="paye">✅ Payé</option>
+            <option value="annule">❌ Annulé</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Date de paiement</label>
+          <input type="date" [(ngModel)]="depenseForm.date_depense" class="form-control">
+        </div>
+        <div class="form-row">
+          <label>Notes</label>
+          <textarea [(ngModel)]="depenseForm.notes" rows="2" placeholder="Fournisseur, détails..." class="form-control"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" (click)="showDepenseModal=false">Annuler</button>
+        <button class="btn-primary" (click)="saveDepense()">{{ editingDepenseId ? 'Mettre à jour' : 'Enregistrer' }}</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <!-- MODAL : CONFIRMATION SUPPRESSION                                      -->
+  <!-- ══════════════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" *ngIf="showDeleteModal" (click)="showDeleteModal=false">
+    <div class="modal-box modal-sm" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>🗑️ Confirmer la suppression</h3>
+        <button class="modal-close" (click)="showDeleteModal=false">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Cette action est irréversible. Confirmer la suppression ?</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" (click)="showDeleteModal=false">Annuler</button>
+        <button class="btn-danger" (click)="doDelete()">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TOAST ──────────────────────────────────────────────────────────── -->
+  <div class="toast" *ngIf="showToastFlag" [class.toast-success]="toastType==='success'" [class.toast-error]="toastType==='error'">
+    {{ toastMessage }}
+  </div>
+
+</div>
