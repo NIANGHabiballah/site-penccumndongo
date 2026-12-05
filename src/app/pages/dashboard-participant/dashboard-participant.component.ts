@@ -757,7 +757,7 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   }
   
   loadClassement() {
-    const editionId = this.editionActive?.id;
+    const editionId = this.editionActive?.numero ?? this.editionActive?.id;
     this.cp2iApi.getClassement(editionId).subscribe({
       next: (data) => {
         if (data.success && data.participants) {
