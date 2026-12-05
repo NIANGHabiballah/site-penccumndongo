@@ -765,25 +765,26 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
           const monUserId = this.currentUser?.id;
           const totalTextes = data.total_textes || participants.length;
 
-          let position = null;
-          for (let i = 0; i < participants.length; i++) {
-            if (participants[i].user_id == monUserId) {
-              position = i + 1;
-              break;
-            }
-          }
+          // Trouver le participant dans la liste
+          const moi = participants.find((p: any) => p.user_id == monUserId);
 
-          this.classement = {
-            position: position,
-            total: totalTextes
-          };
+          if (!moi || moi.note_moyenne === null || moi.note_moyenne === undefined) {
+            // Pas encore évalué → En cours
+            this.classement = { position: null, total: totalTextes, enCours: true };
+          } else {
+            // A une note → calculer la position parmi ceux qui ont une note
+            const position = participants
+              .filter((p: any) => p.note_moyenne !== null && p.note_moyenne !== undefined)
+              .findIndex((p: any) => p.user_id == monUserId) + 1;
+            this.classement = { position: position || null, total: totalTextes, enCours: false };
+          }
         } else {
-          this.classement = { position: null, total: 0 };
+          this.classement = { position: null, total: 0, enCours: true };
         }
       },
       error: (error) => {
         console.warn('Classement indisponible:', error.status);
-        this.classement = { position: null, total: 0 };
+        this.classement = { position: null, total: 0, enCours: true };
       }
     });
   }

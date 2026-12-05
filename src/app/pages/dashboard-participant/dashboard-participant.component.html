@@ -230,28 +230,25 @@
             </div>
             <div class="card-content">
               <div>
-                <div class="number" *ngIf="classement?.position; else noRanking">{{classement.position}}</div>
+                <div class="number" *ngIf="classement?.position && !classement?.enCours; else noRanking">{{classement.position}}</div>
                 <ng-template #noRanking>
                   <div class="number">-</div>
                 </ng-template>
-                <div class="label" *ngIf="classement?.total > 0; else noParticipants">
-                  Sur {{classement.total}} participants
-                  <small *ngIf="classement?.percentile" class="percentile">
-                    Top {{classement.percentile}}%
-                  </small>
+                <div class="label" *ngIf="classement?.position && !classement?.enCours; else enCoursLabel">
+                  Sur {{classement.total}} textes soumis
                 </div>
-                <ng-template #noParticipants>
+                <ng-template #enCoursLabel>
                   <div class="label">Classement en cours</div>
                 </ng-template>
               </div>
-              <span class="status-badge" 
+              <span class="status-badge"
                     [class.status-completed]="classement?.position && classement?.position <= 3"
                     [class.status-progress]="classement?.position && classement?.position > 3 && classement?.position <= Math.ceil(classement?.total * 0.5)"
-                    [class.status-pending]="!classement?.position || classement?.position > Math.ceil(classement?.total * 0.5)">
+                    [class.status-pending]="!classement?.position || classement?.enCours || classement?.position > Math.ceil(classement?.total * 0.5)">
                 <span *ngIf="classement?.position && classement?.position <= 3">Excellent</span>
                 <span *ngIf="classement?.position && classement?.position > 3 && classement?.position <= Math.ceil(classement?.total * 0.5)">Bon niveau</span>
-                <span *ngIf="classement?.position && classement?.position > Math.ceil(classement?.total * 0.5)">À améliorer</span>
-                <span *ngIf="!classement?.position">En cours</span>
+                <span *ngIf="classement?.position && classement?.position > Math.ceil(classement?.total * 0.5) && !classement?.enCours">À améliorer</span>
+                <span *ngIf="!classement?.position || classement?.enCours">En cours</span>
               </span>
             </div>
           </div>
