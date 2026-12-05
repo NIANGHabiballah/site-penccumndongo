@@ -6,13 +6,16 @@ CREATE TABLE IF NOT EXISTS cp2i_messages (
     sender_id INT NOT NULL,
     subject VARCHAR(255) NOT NULL,
     content TEXT NOT NULL,
+    images JSON NULL,
     send_to_all BOOLEAN DEFAULT FALSE,
+    edition_id INT NOT NULL DEFAULT 4,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (sender_id) REFERENCES cp2i_users(id) ON DELETE CASCADE,
     INDEX idx_sender (sender_id),
     INDEX idx_created (created_at),
-    INDEX idx_send_to_all (send_to_all)
+    INDEX idx_send_to_all (send_to_all),
+    INDEX idx_edition (edition_id)
 );
 
 -- Table des destinataires de messages (pour le suivi de lecture)

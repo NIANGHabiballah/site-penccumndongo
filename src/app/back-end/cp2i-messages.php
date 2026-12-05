@@ -178,21 +178,9 @@ function sendMessage($user, $data) {
     }
     
     try {
-        // Insérer le message (avec fallback si colonne edition_id absente)
         $edition_id = (int)($data['edition_id'] ?? 4);
-        try {
-            $stmt = $db->prepare("INSERT INTO cp2i_messages (sender_id, subject, content, send_to_all, edition_id) VALUES (?, ?, ?, ?, ?)");
-            $stmt->execute([$user['user_id'], $subject, $content, $send_to_all ? 1 : 0, $edition_id]);
-        } catch (PDOException $e) {
-            if (strpos($e->getMessage(), 'edition_id') !== false) {
-                // Colonne absente : ajouter la colonne puis réessayer
-                $db->exec("ALTER TABLE cp2i_messages ADD COLUMN edition_id INT DEFAULT 4");
-                $stmt = $db->prepare("INSERT INTO cp2i_messages (sender_id, subject, content, send_to_all, edition_id) VALUES (?, ?, ?, ?, ?)");
-                $stmt->execute([$user['user_id'], $subject, $content, $send_to_all ? 1 : 0, $edition_id]);
-            } else {
-                throw $e;
-            }
-        }
+        $stmt = $db->prepare("INSERT INTO cp2i_messages (sender_id, subject, content, send_to_all, edition_id) VALUES (?, ?, ?, ?, ?)");
+        $stmt->execute([$user['user_id'], $subject, $content, $send_to_all ? 1 : 0, $edition_id]);
         $message_id = $db->lastInsertId();
         
         error_log('Message inséré avec ID: ' . $message_id);
@@ -329,20 +317,9 @@ function sendMessageWithImages($user) {
             $finalContent .= '\n[IMAGES]' . json_encode($imageUrls);
         }
         
-        // Insérer le message (avec fallback si colonne edition_id absente)
         $edition_id = (int)($_POST['edition_id'] ?? 4);
-        try {
-            $stmt = $db->prepare("INSERT INTO cp2i_messages (sender_id, subject, content, images, send_to_all, edition_id) VALUES (?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$user['user_id'], $subject, $finalContent, json_encode($imageUrls), $send_to_all ? 1 : 0, $edition_id]);
-        } catch (PDOException $e) {
-            if (strpos($e->getMessage(), 'edition_id') !== false) {
-                $db->exec("ALTER TABLE cp2i_messages ADD COLUMN edition_id INT DEFAULT 4");
-                $stmt = $db->prepare("INSERT INTO cp2i_messages (sender_id, subject, content, images, send_to_all, edition_id) VALUES (?, ?, ?, ?, ?, ?)");
-                $stmt->execute([$user['user_id'], $subject, $finalContent, json_encode($imageUrls), $send_to_all ? 1 : 0, $edition_id]);
-            } else {
-                throw $e;
-            }
-        }
+        $stmt = $db->prepare("INSERT INTO cp2i_messages (sender_id, subject, content, images, send_to_all, edition_id) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$user['user_id'], $subject, $finalContent, json_encode($imageUrls), $send_to_all ? 1 : 0, $edition_id]);
         $message_id = $db->lastInsertId();
         
         $recipient_count = 0;
