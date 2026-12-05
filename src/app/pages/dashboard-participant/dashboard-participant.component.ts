@@ -310,6 +310,7 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
     { name: 'UGB Live', logo: 'Partenaires/UGB-LIVE.png' }
   ];
   
+  private subscriptions: Subscription[] = [];
   private loadTimers: any[] = [];
 
   private clearLoadTimers() {
