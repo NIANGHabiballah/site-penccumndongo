@@ -42,7 +42,7 @@ try {
             LEFT JOIN cp2i_evaluations e ON t.id = e.texte_id
             WHERE u.role = 'participant'
             GROUP BY u.id, u.nom, u.prenom
-            ORDER BY note_moyenne IS NULL ASC, note_moyenne DESC, nb_evaluations DESC
+            ORDER BY AVG(e.note_totale) IS NULL ASC, AVG(e.note_totale) DESC, nb_evaluations DESC
         ");
         $stmt->execute([$editionNumero]);
     } else {
@@ -61,7 +61,7 @@ try {
             LEFT JOIN cp2i_evaluations e ON t.id = e.texte_id
             WHERE u.role = 'participant'
             GROUP BY u.id, u.nom, u.prenom
-            ORDER BY note_moyenne IS NULL ASC, note_moyenne DESC, nb_evaluations DESC
+            ORDER BY AVG(e.note_totale) IS NULL ASC, AVG(e.note_totale) DESC, nb_evaluations DESC
         ");
         $stmt->execute();
     }
