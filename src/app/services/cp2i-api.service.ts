@@ -438,8 +438,9 @@ export class Cp2iApiService {
   }
 
   // Méthode pour récupérer le classement réel
-  getClassement(): Observable<any> {
-    return this.http.get(`${this.baseUrl}/cp2i-classement.php`, { headers: this.getHeaders() });
+  getClassement(editionId?: number): Observable<any> {
+    const params = editionId ? `?edition_id=${editionId}` : '';
+    return this.http.get(`${this.baseUrl}/cp2i-classement.php${params}`, { headers: this.getHeaders() });
   }
 
   deleteTexte(texteId: number): Observable<any> {
@@ -449,6 +450,10 @@ export class Cp2iApiService {
   // Récupérer toutes les évaluations pour un texte spécifique depuis cp2i_evaluations
   getEvaluationsForTexte(texteId: number): Observable<any> {
     return this.http.get(`${this.baseUrl}/get-evaluations-by-texte.php?texte_id=${texteId}`, { headers: this.getHeaders() });
+  }
+
+  getAllEvaluationsByEdition(editionId: number): Observable<any> {
+    return this.http.get(`${this.baseUrl}/get-all-evaluations.php?edition_id=${editionId}`, { headers: this.getHeaders() });
   }
 
   // Récupérer les notes et classement pour l'admin avec détails par critère

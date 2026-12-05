@@ -757,26 +757,25 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   }
   
   loadClassement() {
-    this.cp2iApi.getClassement().subscribe({
+    const editionId = this.editionActive?.id;
+    this.cp2iApi.getClassement(editionId).subscribe({
       next: (data) => {
-        if (data.success && data.participants && this.stats.note_moyenne) {
+        if (data.success && data.participants) {
           const participants = data.participants;
-          const maNoteMoyenne = this.stats.note_moyenne;
           const monUserId = this.currentUser?.id;
-          
+          const totalTextes = data.total_textes || participants.length;
+
           let position = null;
-          let totalParticipants = participants.length;
-          
           for (let i = 0; i < participants.length; i++) {
             if (participants[i].user_id == monUserId) {
               position = i + 1;
               break;
             }
           }
-          
+
           this.classement = {
-            position: position || 1,
-            total: totalParticipants || 50
+            position: position,
+            total: totalTextes
           };
         } else {
           this.classement = { position: null, total: 0 };
@@ -1224,6 +1223,8 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   
   closeSoumissionModal() {
     this.showSoumissionModal = false;
+    this.isEditing = false;
+    this.editingTexteId = null;
     this.resetForm();
   }
   
@@ -1234,8 +1235,8 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
       langue: 'francais',
       contenu: ''
     };
-    this.isEditing = false;
-    this.editingTexteId = null;
+    // Ne pas réinitialiser isEditing et editingTexteId
+    // pour éviter de créer un doublon si le participant efface et resaisit
   }
   
   // Obtenir les thèmes selon la langue sélectionnée
@@ -1756,7 +1757,13 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   
   // Vérifier si la période de soumission est clôturée
   isSubmissionPeriodClosed(): boolean {
-    return true; // Soumissions clôturées le 23 novembre 2025
+    if (!this.editionActive) return true;
+    if (this.isEditionArchivee()) return true;
+    const fin = this.editionActive.inscription_fin
+      || this.editionActive.soumission_fin
+      || this.editionActive.date_fin;
+    if (!fin) return false;
+    return new Date() > new Date(fin);
   }
   
   // Fermer le modal de clôture des soumissions
