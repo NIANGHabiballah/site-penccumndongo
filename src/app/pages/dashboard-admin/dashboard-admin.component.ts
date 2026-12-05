@@ -1568,6 +1568,8 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
       this.selectedImages.forEach((image, index) => {
         formData.append(`image_${index}`, image.file);
       });
+
+      formData.append('edition_id', String(this.editionActive?.numero ?? 4));
       
       const token = localStorage.getItem('cp2i_token');
       const headers = { 'Authorization': token ? `Bearer ${token}` : '' };
