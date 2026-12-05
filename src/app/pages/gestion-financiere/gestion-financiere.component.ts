@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Cp2iApiService } from '../../services/cp2i-api.service';
+import { Cp2iApiService, AuthResponse } from '../../services/cp2i-api.service';
 
 interface Entree {
   id?: number;
@@ -66,6 +66,13 @@ export class GestionFinanciereComponent implements OnInit {
   editingEntreeId: number | null = null;
   editingDepenseId: number | null = null;
 
+  // Auth
+  isAuthenticated = false;
+  loginForm = { email: '', password: '' };
+  loginError = '';
+  loginLoading = false;
+  showPassword = false;
+
   // Toast
   toastMessage = '';
   toastType: 'success' | 'error' = 'success';
@@ -99,7 +106,46 @@ export class GestionFinanciereComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.loadEditions();
+    this.checkAuth();
+  }
+
+  checkAuth() {
+    if (this.cp2iApi.isAuthenticated() && this.cp2iApi.getCurrentUser()?.role === 'admin') {
+      this.isAuthenticated = true;
+      this.loadEditions();
+    } else {
+      this.isAuthenticated = false;
+    }
+  }
+
+  doLogin() {
+    this.loginError = '';
+    if (!this.loginForm.email || !this.loginForm.password) {
+      this.loginError = 'Veuillez remplir tous les champs.'; return;
+    }
+    this.loginLoading = true;
+    this.cp2iApi.login(this.loginForm).subscribe({
+      next: (res: AuthResponse) => {
+        if (res.user.role !== 'admin') {
+          this.loginError = 'Accès réservé aux administrateurs CP2i.';
+          this.loginLoading = false; return;
+        }
+        this.cp2iApi.setAuthData(res.token, res.user);
+        this.isAuthenticated = true;
+        this.loginLoading = false;
+        this.loadEditions();
+      },
+      error: (err) => {
+        this.loginError = err.error?.error || 'Email ou mot de passe incorrect.';
+        this.loginLoading = false;
+      }
+    });
+  }
+
+  doLogout() {
+    this.cp2iApi.logout();
+    this.isAuthenticated = false;
+    this.loginForm = { email: '', password: '' };
   }
 
   private get baseUrl() { return this.cp2iApi['baseUrl']; }

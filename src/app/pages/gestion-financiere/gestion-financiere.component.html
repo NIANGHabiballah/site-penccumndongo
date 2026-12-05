@@ -1,5 +1,46 @@
 <div class="finance-wrapper">
 
+  <!-- ══ ÉCRAN DE CONNEXION ══════════════════════════════════════════════ -->
+  <div *ngIf="!isAuthenticated" class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">
+        <i class="fa-solid fa-coins"></i>
+      </div>
+      <h2>Gestion Financière CP2i</h2>
+      <p class="login-subtitle">Accès réservé aux administrateurs</p>
+
+      <form (ngSubmit)="doLogin()" class="login-form">
+        <div class="login-field">
+          <label>Email</label>
+          <div class="login-input-wrap">
+            <i class="fa-solid fa-envelope"></i>
+            <input type="email" [(ngModel)]="loginForm.email" name="email" placeholder="votre@email.com" autocomplete="email">
+          </div>
+        </div>
+        <div class="login-field">
+          <label>Mot de passe</label>
+          <div class="login-input-wrap">
+            <i class="fa-solid fa-lock"></i>
+            <input [type]="showPassword ? 'text' : 'password'" [(ngModel)]="loginForm.password" name="password" placeholder="••••••••" autocomplete="current-password">
+            <button type="button" class="toggle-pw" (click)="showPassword=!showPassword">
+              <i class="fa-solid" [class.fa-eye]="!showPassword" [class.fa-eye-slash]="showPassword"></i>
+            </button>
+          </div>
+        </div>
+        <div *ngIf="loginError" class="login-error">
+          <i class="fa-solid fa-circle-exclamation"></i> {{ loginError }}
+        </div>
+        <button type="submit" class="login-btn" [disabled]="loginLoading">
+          <i class="fa-solid" [class.fa-right-to-bracket]="!loginLoading" [class.fa-spinner]="loginLoading" [class.fa-spin]="loginLoading"></i>
+          {{ loginLoading ? 'Connexion...' : 'Se connecter' }}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ══ INTERFACE FINANCE (admin connecté) ══════════════════════════════ -->
+  <ng-container *ngIf="isAuthenticated">
+
   <!-- ── HEADER ─────────────────────────────────────────────────────────── -->
   <header class="finance-header">
     <div class="header-left">
@@ -20,6 +61,9 @@
       </div>
       <button class="btn-export" (click)="exportCSV()">
         <i class="fa-solid fa-download"></i> Export CSV
+      </button>
+      <button class="btn-logout" (click)="doLogout()" title="Se déconnecter">
+        <i class="fa-solid fa-right-from-bracket"></i>
       </button>
     </div>
   </header>
@@ -484,5 +528,6 @@
     <i class="fa-solid" [class.fa-circle-check]="toastType==='success'" [class.fa-circle-xmark]="toastType==='error'"></i>
     {{ toastMessage }}
   </div>
+  </ng-container>
 
 </div>
