@@ -149,6 +149,7 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   // Filtres pour la section Notes des Participants
   currentNotesFilter = 'all';
   notesSearchTerm = '';
+  notesLangFilter = 'all';
   
   // Cache pour les valeurs calculées (éviter les recalculs pendant change detection)
   private _cachedGlobalAverageNote: number | null = null;
@@ -178,7 +179,42 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   currentEvaluationFilter = 'all';
   evaluationSearchTerm = '';
   filteredTextes: any[] = [];
-  
+  textesStatutFilter: string = 'all';
+  textesLangFilter: string = 'all';
+  textesNoteSort: string = 'date_desc';
+  textesSearchTerm: string = '';
+  textesCorrigesFilter: string = 'all';
+
+  getFilteredTextesList(): any[] {
+    let list = [...this.textes];
+    if (this.textesCorrigesFilter !== 'all') {
+      const n = parseInt(this.textesCorrigesFilter);
+      list = list.filter(t => parseInt(t.nb_evaluations ?? '0') === n);
+    }
+    if (this.textesStatutFilter !== 'all') {
+      if (this.textesStatutFilter === 'admis') list = list.filter(t => t.statut === 'accepte');
+      else if (this.textesStatutFilter === 'non_admis') list = list.filter(t => t.statut === 'refuse');
+      else if (this.textesStatutFilter === 'en_attente') list = list.filter(t => t.statut === 'en_attente');
+    }
+    if (this.textesLangFilter !== 'all') {
+      list = list.filter(t => t.langue?.toLowerCase() === this.textesLangFilter);
+    }
+    if (this.textesSearchTerm.trim()) {
+      const s = this.textesSearchTerm.toLowerCase().trim();
+      list = list.filter(t =>
+        t.titre?.toLowerCase().includes(s) ||
+        `${t.prenom} ${t.nom}`.toLowerCase().includes(s)
+      );
+    }
+    switch (this.textesNoteSort) {
+      case 'note_desc': list.sort((a, b) => (parseFloat(b.note) || 0) - (parseFloat(a.note) || 0)); break;
+      case 'note_asc': list.sort((a, b) => (parseFloat(a.note) || 0) - (parseFloat(b.note) || 0)); break;
+      case 'date_asc': list.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()); break;
+      default: list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()); break;
+    }
+    return list;
+  }
+
   // Filtrage des statistiques
   currentStatsFilter = 'all';
   statsSearchTerm = '';
@@ -440,14 +476,13 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
         if (data.success) {
           this.editions = data.editions || [];
           this.editionCourante = this.editions.find((e: any) => e.is_active) || this.editions[this.editions.length - 1];
+          this.editionActive = this.editionCourante;
+          this.applyEditionSchedule(this.editionActive);
+          this.loadSettingsForEdition(this.editionActive.numero);
           if (this.editions.length > 1) {
             this.showEditionSelector = true;
-          } else {
-            this.editionActive = this.editionCourante;
-            this.applyEditionSchedule(this.editionActive);
-            this.loadSettingsForEdition(this.editionActive.numero);
-            this.loadData();
           }
+          this.loadData();
         } else {
           this.editionActive = { id: 4, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
           this.applyEditionSchedule(this.editionActive);
@@ -518,6 +553,11 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
 
   loadData() {
     const edNum = this.editionActive?.numero ?? null;
+    // Réinitialiser correcteurs_stats pour forcer le rechargement depuis le backend
+    this.stats.correcteurs_stats = null;
+    this.stats.total_affectations = null;
+    this.stats.affectations_terminees = null;
+    this.stats.affectations_restantes = null;
     // Charger le profil admin
     this.cp2iApi.getProfile().subscribe({
       next: (data) => {
@@ -538,14 +578,14 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     const statsUrl = `${this.cp2iApi['baseUrl']}/cp2i-dashboard.php?action=stats${edNum ? '&edition_id=' + edNum : ''}`;
     this.http.get(statsUrl, { headers: this.getHeaders() }).subscribe({
       next: (data: any) => {
-        console.log('Stats reçues du dashboard:', data);
         if (data.stats) {
-          this.stats = { ...this.stats, ...data.stats };
+          // Exclure les stats d'affectation — getDashboardStats fait autorité
+          const { total_affectations, affectations_terminees, affectations_restantes, correcteurs_stats, ...otherStats } = data.stats;
+          this.stats = { ...this.stats, ...otherStats };
         }
         if (data.stats_langues) {
           this.stats.stats_langues = data.stats_langues;
         }
-        // Ne pas écraser les stats d'affectation du backend — calculées localement par édition dans generateAffectationStats()
       },
       error: (error) => console.error('Erreur stats dashboard:', error)
     });
@@ -609,15 +649,6 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
           this.generateAffectationStats();
           this.cdr.detectChanges();
         }, 500);
-        
-        this.calculateStatsFromTexts();
-        // Générer les stats d'affectation immédiatement
-        this.generateAffectationStats();
-        setTimeout(() => {
-          this.calculateStatsFromTexts();
-          this.generateAffectationStats();
-          this.cdr.detectChanges();
-        }, 500);
       },
       error: (error) => console.error('Erreur textes:', error)
     });
@@ -650,19 +681,18 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     // Charger les statistiques d'affectation depuis l'API dédiée
     this.cp2iApi.getDashboardStats(edNum).subscribe({
       next: (data: any) => {
-        console.log('Stats admin reçues:', data);
         if (data.stats) {
           this.stats = { ...this.stats, ...data.stats };
+        }
+        if (data.correcteurs_stats) {
+          this.stats.correcteurs_stats = data.correcteurs_stats;
         }
       },
       error: (error) => {
         console.error('Erreur stats admin:', error);
-        // Fallback: générer les stats depuis les données locales
         this.generateAffectationStats();
       }
     });
-    
-    this.loadAffectationStats();
     
     // Démarrer la vérification des messages de chat
     this.startChatNotificationCheck();
@@ -1799,24 +1829,21 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   }
   
   loadDetailedEvaluations() {
-    const edNum = this.editionActive?.numero ?? null;
-    this.textes.forEach((texte, index) => {
-      setTimeout(() => {
-        const url = `${this.cp2iApi['baseUrl']}/cp2i-evaluations.php?texte_id=${texte.id}${edNum ? '&edition_id=' + edNum : ''}`;
-        this.http.get(url, { headers: this.getHeaders() }).subscribe({
-          next: (data: any) => {
-            if (data.evaluations && data.evaluations.length > 0) {
-              texte.real_evaluations = data.evaluations;
-              // Recalculer les statistiques après chaque chargement d'évaluation
-              this.calculateStatsFromTexts();
-            }
-            this.cdr.detectChanges();
-          },
-          error: (error) => {
-            console.error('Erreur chargement évaluations pour texte', texte.id, ':', error);
-          }
+    const editionId = this.editionActive?.id ?? this.editionActive?.numero ?? 4;
+    this.cp2iApi.getAllEvaluationsByEdition(editionId).subscribe({
+      next: (data: any) => {
+        const grouped: Record<number, any[]> = data.evaluations || {};
+        this.textes.forEach(texte => {
+          texte.real_evaluations = grouped[texte.id] || [];
+          texte.detailed_evaluations = grouped[texte.id] || [];
         });
-      }, index * 100); // Délai de 100ms entre chaque requête
+        this.calculateStatsFromTexts();
+        this.generateAffectationStats();
+        this.cdr.detectChanges();
+      },
+      error: (error) => {
+        console.error('Erreur chargement évaluations:', error);
+      }
     });
   }
 
@@ -1891,10 +1918,12 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     const edNum = this.editionActive?.numero ?? null;
     this.cp2iApi.getDashboardStats(edNum).subscribe({
       next: (data) => {
+        if (data.correcteurs_stats) {
+          this.stats.correcteurs_stats = data.correcteurs_stats;
+        }
         if (data.textes_affectations) {
           this.stats.textes_affectations = data.textes_affectations;
         } else {
-          // Générer les stats depuis les données locales
           this.generateAffectationStats();
         }
       },
@@ -1908,39 +1937,31 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   generateAffectationStats() {
     if (this.textes.length === 0) return;
 
-    // Filtrer par numéro d'édition (edition_id dans cp2i_textes = numéro, pas l'ID BDD)
     const editionNumero = this.editionActive?.numero;
-    const textesEdition = editionNumero ? this.textes.filter(t => Number(t.edition_id) === Number(editionNumero)) : this.textes;
-    const textesIds = new Set(textesEdition.map(t => t.id));
-    const affectationsEdition = this.affectations.filter(a => textesIds.has(a.texte_id));
+    const textesEdition = editionNumero
+      ? this.textes.filter(t => Number(t.edition_id) === Number(editionNumero))
+      : this.textes;
 
-    this.stats.total_affectations = affectationsEdition.length;
-    this.stats.affectations_terminees = affectationsEdition.filter(a => {
-      const t = textesEdition.find(t => t.id === a.texte_id);
-      return t && (t.statut === 'accepte' || t.statut === 'refuse');
-    }).length;
-    this.stats.affectations_restantes = affectationsEdition.filter(a => {
-      const t = textesEdition.find(t => t.id === a.texte_id);
-      return t && t.statut === 'en_attente';
-    }).length;
+    const textesIds = new Set(textesEdition.map(t => Number(t.id)));
+    const affectationsEdition = this.affectations.filter(a => textesIds.has(Number(a.texte_id)));
 
-    // Recalculer correcteurs_stats localement par édition
-    this.stats.correcteurs_stats = this.correcteurs.map(c => {
-      const assignes = affectationsEdition.filter(a => a.corrector_id === c.id).length;
-      const corriges = affectationsEdition.filter(a => {
-        if (a.corrector_id !== c.id) return false;
-        const t = textesEdition.find(t => t.id === a.texte_id);
-        return t && (t.statut === 'accepte' || t.statut === 'refuse');
-      }).length;
-      return {
-        id: c.id,
-        correcteur_nom_complet: `${c.prenom} ${c.nom}`,
-        correcteur_email: c.email,
-        textes_assignes: assignes,
-        textes_corriges: corriges,
-        textes_restants: assignes - corriges
-      };
-    });
+    // total/terminees/restantes : UNIQUEMENT le backend PHP fait autorité
+    // generateAffectationStats ne les écrit JAMAIS — elles viennent de getDashboardStats
+
+    // Stats par correcteur : uniquement si le backend n'a pas encore répondu
+    if (!this.stats.correcteurs_stats || this.stats.correcteurs_stats.length === 0) {
+      this.stats.correcteurs_stats = this.correcteurs.map(c => {
+        const assignes = affectationsEdition.filter(a => Number(a.corrector_id) === Number(c.id)).length;
+        return {
+          id: c.id,
+          correcteur_nom_complet: `${c.prenom} ${c.nom}`,
+          correcteur_email: c.email,
+          textes_assignes: assignes,
+          textes_corriges: 0,
+          textes_restants: assignes
+        };
+      });
+    }
 
     this.stats.textes_affectations = textesEdition.map(texte => {
       const aff = affectationsEdition.filter(a => a.texte_id === texte.id);
@@ -2244,69 +2265,75 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   participantDetailsVisible: boolean[] = [];
   
   loadDetailedNotesForAllParticipants() {
-    // Obtenir tous les participants uniques depuis les textes
     const participantsMap = new Map();
-    
+
     this.textes.forEach(texte => {
-      const key = `${texte.prenom}_${texte.nom}`;
+      const key = texte.user_id || `${texte.prenom}_${texte.nom}`;
       if (!participantsMap.has(key)) {
         participantsMap.set(key, {
           prenom: texte.prenom,
           nom: texte.nom,
+          user_id: texte.user_id,
           textes: []
         });
       }
-      participantsMap.get(key).textes.push(texte);
+      participantsMap.get(key).textes.push({ ...texte, detailed_evaluations: [] });
     });
-    
+
     this.participantsWithDetailedNotes = Array.from(participantsMap.values());
-    
-    // Charger les évaluations détaillées pour chaque texte
+
+    // Calculer note_moyenne depuis t.note (stable, synchrone)
     this.participantsWithDetailedNotes.forEach(participant => {
+      let total = 0, count = 0;
       participant.textes.forEach((texte: any) => {
-        this.cp2iApi.getEvaluationsForTexte(texte.id).subscribe({
-          next: (data) => {
-            if (data && data.length > 0) {
-              texte.detailed_evaluations = data;
-            } else {
-              texte.detailed_evaluations = [];
-            }
-            this.calculateParticipantAverages(participant);
-          },
-          error: (error) => {
-            console.error('Erreur évaluations texte', texte.id, ':', error);
-            texte.detailed_evaluations = [];
-          }
-        });
+        const note = texte.note ? parseFloat(texte.note) : null;
+        if (note && note > 0) { total += note; count++; }
       });
+      participant.note_moyenne = count > 0 ? total / count : null;
     });
-    
-    // Trier par note moyenne décroissante
-    setTimeout(() => {
-      this.participantsWithDetailedNotes.sort((a, b) => {
-        const noteA = a.note_moyenne || 0;
-        const noteB = b.note_moyenne || 0;
-        return noteB - noteA;
-      });
-    }, 2000);
+
+    // Tri stable immédiat
+    this.participantsWithDetailedNotes.sort((a, b) => {
+      const diff = (b.note_moyenne || 0) - (a.note_moyenne || 0);
+      return diff !== 0 ? diff : `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`);
+    });
+    this.cdr.detectChanges();
+
+    // 1 seul appel HTTP pour toutes les évaluations de l'édition
+    const editionId = this.editionActive?.id ?? this.editionActive?.numero ?? 4;
+    this.cp2iApi.getAllEvaluationsByEdition(editionId).subscribe({
+      next: (data) => {
+        const grouped: Record<number, any[]> = data.evaluations || {};
+        this.participantsWithDetailedNotes.forEach(participant => {
+          participant.textes.forEach((texte: any) => {
+            texte.detailed_evaluations = grouped[texte.id] || [];
+          });
+        });
+        this.cdr.detectChanges();
+      },
+      error: () => this.cdr.detectChanges()
+    });
   }
-  
+
   calculateParticipantAverages(participant: any) {
     let totalNotes = 0;
     let countNotes = 0;
-    
+
     participant.textes.forEach((texte: any) => {
-      if (texte.detailed_evaluations && texte.detailed_evaluations.length > 0) {
+      const noteBase = texte.note ? parseFloat(texte.note) : null;
+      if (noteBase && noteBase > 0) {
+        texte.note_moyenne = noteBase;
+        totalNotes += noteBase;
+        countNotes++;
+      } else if (texte.detailed_evaluations && texte.detailed_evaluations.length > 0) {
         let texteTotal = 0;
         let texteCount = 0;
-        
         texte.detailed_evaluations.forEach((evaluation: any) => {
           if (evaluation.note_totale && evaluation.note_totale > 0) {
             texteTotal += parseFloat(evaluation.note_totale);
             texteCount++;
           }
         });
-        
         if (texteCount > 0) {
           texte.note_moyenne = texteTotal / texteCount;
           totalNotes += texte.note_moyenne;
@@ -2314,17 +2341,33 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
         }
       }
     });
-    
+
     participant.note_moyenne = countNotes > 0 ? totalNotes / countNotes : null;
   }
   
   getFilteredParticipantsNotes() {
     let filtered = [...this.participantsWithDetailedNotes];
-    
+
+    // Filtrer par langue
+    if (this.notesLangFilter !== 'all') {
+      filtered = filtered.filter(p =>
+        p.textes.some((t: any) => t.langue?.toLowerCase() === this.notesLangFilter)
+      );
+    }
+
     // Filtrer par catégorie
     switch (this.currentNotesFilter) {
       case 'with_notes':
         filtered = filtered.filter(p => p.note_moyenne && p.note_moyenne > 0);
+        break;
+      case 'notes_3':
+        filtered = filtered.filter(p => this.getParticipantNbCorriges(p) === 3);
+        break;
+      case 'notes_2':
+        filtered = filtered.filter(p => this.getParticipantNbCorriges(p) === 2);
+        break;
+      case 'notes_1':
+        filtered = filtered.filter(p => this.getParticipantNbCorriges(p) === 1);
         break;
       case 'without_notes':
         filtered = filtered.filter(p => !p.note_moyenne || p.note_moyenne === 0);
@@ -2340,40 +2383,45 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
                           .slice(0, 10);
         break;
       default:
-        // 'all' - pas de filtre
         break;
     }
-    
+
     // Filtrer par recherche
     if (this.notesSearchTerm.trim()) {
-      const searchTerm = this.notesSearchTerm.toLowerCase().trim();
-      filtered = filtered.filter(p => 
-        p.prenom?.toLowerCase().includes(searchTerm) ||
-        p.nom?.toLowerCase().includes(searchTerm) ||
-        `${p.prenom} ${p.nom}`.toLowerCase().includes(searchTerm)
+      const s = this.notesSearchTerm.toLowerCase().trim();
+      filtered = filtered.filter(p =>
+        p.prenom?.toLowerCase().includes(s) ||
+        p.nom?.toLowerCase().includes(s) ||
+        `${p.prenom} ${p.nom}`.toLowerCase().includes(s)
       );
     }
-    
+
     return filtered;
   }
   
   filterNotes(filter: string) {
     this.currentNotesFilter = filter;
   }
-  
+
+  getParticipantNbCorriges(participant: any): number {
+    return participant.textes.reduce((sum: number, t: any) => sum + (parseInt(t.nb_evaluations ?? '0') || 0), 0);
+  }
+
+  getParticipantsByNbNotes(nb: number): number {
+    return this.participantsWithDetailedNotes.filter(p => this.getParticipantNbCorriges(p) === nb).length;
+  }
+
   getParticipantsWithNotes(): number {
     return this.participantsWithDetailedNotes.filter(p => p.note_moyenne && p.note_moyenne > 0).length;
   }
-  
+
   getParticipantsWithoutNotes(): number {
-    // Compter tous les participants qui ont soumis des textes mais n'ont pas de notes
     const allParticipants = this.getAllUniqueParticipants();
     return allParticipants.filter(p => {
       const noteMoyenne = this.getParticipantAverageNote(p.prenom, p.nom);
       return !noteMoyenne || noteMoyenne === 0;
     }).length;
   }
-  
   // Méthode pour obtenir le nombre de participants avec des textes soumis
   getParticipantsWithSubmissions(): number {
     return this.getAllUniqueParticipants().length;
