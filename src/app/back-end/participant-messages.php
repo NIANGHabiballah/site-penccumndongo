@@ -38,9 +38,11 @@ switch ($method) {
 
 function getParticipantMessages($user) {
     $pdo = getDB();
+    $editionId = isset($_GET['edition_id']) ? (int)$_GET['edition_id'] : null;
     
     try {
         // Messages destinés à cet utilisateur spécifiquement ou à tous
+        $editionFilter = $editionId ? 'AND m.edition_id = :edition_id' : '';
         $stmt = $pdo->prepare("
             SELECT DISTINCT
                 m.id,
@@ -56,13 +58,16 @@ function getParticipantMessages($user) {
                     ELSE 0 
                 END as is_read
             FROM cp2i_messages m
-            LEFT JOIN cp2i_message_recipients mr ON m.id = mr.message_id AND mr.recipient_id = ?
+            LEFT JOIN cp2i_message_recipients mr ON m.id = mr.message_id AND mr.recipient_id = :uid1
             LEFT JOIN cp2i_users u ON m.sender_id = u.id
-            WHERE m.sender_id != ?
-              AND (m.send_to_all = 1 OR mr.recipient_id = ?)
+            WHERE m.sender_id != :uid2
+              AND (m.send_to_all = 1 OR mr.recipient_id = :uid3)
+              $editionFilter
             ORDER BY m.created_at DESC
         ");
-        $stmt->execute([$user['user_id'], $user['user_id'], $user['user_id']]);
+        $params = [':uid1' => $user['user_id'], ':uid2' => $user['user_id'], ':uid3' => $user['user_id']];
+        if ($editionId) $params[':edition_id'] = $editionId;
+        $stmt->execute($params);
         $messages = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
         // Pour les messages collectifs sans entrée dans message_recipients, créer l'entrée

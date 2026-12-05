@@ -1501,7 +1501,8 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   }
   
   loadRecipients() {
-    this.cp2iApi.getRecipients().subscribe({
+    const edNum = this.editionActive?.numero ?? null;
+    this.cp2iApi.getRecipients(edNum).subscribe({
       next: (data) => {
         this.recipients = data.recipients.map((r: any) => ({ ...r, selected: false })) || [];
         this.filteredRecipients = [...this.recipients];

@@ -367,9 +367,6 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
     this.updateThemesAffiches();
 
     
-    // Initialiser le service de messages
-    this.participantMessagesService.initialize();
-    
     // Forcer le recalcul du layout mobile
     this.handleMobileLayout();
   }
@@ -383,14 +380,17 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
           // Toujours démarrer sur l'édition active (courante), sans sélecteur
           this.editionActive = this.editionCourante;
           this.updateThemesAffiches();
+          this.participantMessagesService.initialize(this.editionActive?.numero);
           this.loadData();
         } else {
           this.editionActive = { id: 2, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
+          this.participantMessagesService.initialize(this.editionActive?.numero);
           this.loadData();
         }
       },
       error: () => {
         this.editionActive = { id: 2, numero: 4, annee: 2026, label: '4ᵉ édition (2026)', is_active: true };
+        this.participantMessagesService.initialize(this.editionActive?.numero);
         this.loadData();
       }
     });
@@ -623,7 +623,7 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   
   loadMessagesForHistory() {
     // Utiliser le service de messages participant pour récupérer les messages
-    this.participantMessagesService.getMessages().subscribe({
+    this.participantMessagesService.getMessages(this.editionActive?.numero).subscribe({
       next: (messages) => {
         // Ajouter les messages à l'historique existant
         const messageHistory = messages.map(message => ({

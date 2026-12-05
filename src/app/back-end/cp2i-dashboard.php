@@ -587,16 +587,41 @@ function getMessages($user) {
 
 function getRecipients($user) {
     $db = getDB();
-    
-    $stmt = $db->prepare("
-        SELECT id, email, prenom, nom, role 
-        FROM cp2i_users 
-        WHERE id != ?
-        ORDER BY role, prenom, nom
-    ");
-    $stmt->execute([$user['user_id']]);
+
+    $edition_id = isset($_GET['edition_id']) ? (int)$_GET['edition_id'] : null;
+
+    // Plages de dates d'inscription par édition (numéro → dates)
+    $edition_dates = [
+        3 => ['debut' => '2025-11-03 00:00:00', 'fin' => '2025-11-23 23:59:59'],
+        4 => ['debut' => '2026-11-02 00:00:00', 'fin' => '2026-11-25 23:59:59']
+    ];
+
+    if ($edition_id && isset($edition_dates[$edition_id])) {
+        $debut = $edition_dates[$edition_id]['debut'];
+        $fin   = $edition_dates[$edition_id]['fin'];
+        // Admins et correcteurs toujours visibles ; participants filtrés par date d'inscription
+        $stmt = $db->prepare("
+            SELECT id, email, prenom, nom, role
+            FROM cp2i_users
+            WHERE id != ?
+              AND (
+                role IN ('admin', 'correcteur')
+                OR (role = 'participant' AND created_at >= ? AND created_at <= ?)
+              )
+            ORDER BY role, prenom, nom
+        ");
+        $stmt->execute([$user['user_id'], $debut, $fin]);
+    } else {
+        $stmt = $db->prepare("
+            SELECT id, email, prenom, nom, role
+            FROM cp2i_users
+            WHERE id != ?
+            ORDER BY role, prenom, nom
+        ");
+        $stmt->execute([$user['user_id']]);
+    }
+
     $recipients = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
     echo json_encode(['recipients' => $recipients]);
 }
 

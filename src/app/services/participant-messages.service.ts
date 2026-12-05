@@ -42,9 +42,10 @@ export class ParticipantMessagesService {
   }
 
   // Récupérer tous les messages du participant
-  getMessages(): Observable<ParticipantMessage[]> {
+  getMessages(editionId?: number): Observable<ParticipantMessage[]> {
     const headers = this.getHeaders();
-    const url = `${this.baseUrl}/participant-messages.php?action=messages`;
+    const editionParam = editionId ? `&edition_id=${editionId}` : '';
+    const url = `${this.baseUrl}/participant-messages.php?action=messages${editionParam}`;
       
     return this.http.get<{success: boolean, messages: ParticipantMessage[]}>(url, { headers })
       .pipe(
@@ -164,8 +165,8 @@ export class ParticipantMessagesService {
   }
 
   // Initialiser le service
-  initialize(): void {
-    this.getMessages().subscribe();
+  initialize(editionId?: number): void {
+    this.getMessages(editionId).subscribe();
     this.getUnreadCount().subscribe();
   }
 }

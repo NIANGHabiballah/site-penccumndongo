@@ -32,7 +32,10 @@ if ($method === 'GET') {
 
 function getParticipantMessages($user) {
     $db = getDB();
-    
+
+    $edition_id = isset($_GET['edition_id']) ? (int)$_GET['edition_id'] : null;
+    $edition_filter = $edition_id ? ' AND m.edition_id = ' . $edition_id : '';
+
     $stmt = $db->prepare("
         SELECT m.*, mr.read_at,
                u.prenom as sender_prenom, u.nom as sender_nom
@@ -40,11 +43,12 @@ function getParticipantMessages($user) {
         JOIN cp2i_message_recipients mr ON m.id = mr.message_id
         LEFT JOIN cp2i_users u ON m.sender_id = u.id
         WHERE mr.recipient_id = ?
+        $edition_filter
         ORDER BY m.created_at DESC
     ");
     $stmt->execute([$user['user_id']]);
     $messages = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
+
     echo json_encode(['messages' => $messages]);
 }
 

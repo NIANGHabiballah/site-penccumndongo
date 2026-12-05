@@ -314,8 +314,9 @@ export class Cp2iApiService {
     return this.http.get(`${this.baseUrl}/cp2i-messages.php${params}`, { headers: this.getHeaders() });
   }
 
-  getRecipients(): Observable<any> {
-    return this.http.get(`${this.baseUrl}/cp2i-dashboard.php?action=recipients`, { headers: this.getHeaders() });
+  getRecipients(editionId?: number): Observable<any> {
+    const params = editionId ? `?action=recipients&edition_id=${editionId}` : '?action=recipients';
+    return this.http.get(`${this.baseUrl}/cp2i-dashboard.php${params}`, { headers: this.getHeaders() });
   }
 
   sendMessage(messageData: any): Observable<any> {
@@ -403,8 +404,9 @@ export class Cp2iApiService {
   }
 
   // Méthodes pour le participant
-  getParticipantMessages(): Observable<any> {
-    return this.http.get(`${this.baseUrl}/cp2i-dashboard.php?action=messages`, { headers: this.getHeaders() });
+  getParticipantMessages(editionId?: number): Observable<any> {
+    const params = editionId ? `?action=messages&edition_id=${editionId}` : '?action=messages';
+    return this.http.get(`${this.baseUrl}/cp2i-participant.php${params}`, { headers: this.getHeaders() });
   }
 
   getParticipantHistory(): Observable<any> {
