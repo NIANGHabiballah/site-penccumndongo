@@ -548,30 +548,19 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   }
 
   loadData() {
-    // Charger les données validées
+    console.log('[LoadData] Début chargement - édition:', this.editionActive?.numero, '| user:', this.currentUser?.id);
+    console.time('[LoadData] durée totale');
     this.loadDataFallback();
-    
-    // Pas d'appel serveur en développement
-    
-
-    
-    // Charger l'historique après les textes et évaluations
-    setTimeout(() => {
-      this.loadHistorique();
-    }, 2000);
-    
-    // Calculer les jours restants
     this.calculateDeadline();
-    
-    // Charger le classement après les autres données
     setTimeout(() => {
+      console.log('[LoadData] Lancement classement + certificats (1s)');
       this.loadClassement();
-      // Charger les certificats après le classement
       this.loadCertificats();
     }, 1000);
-    
-    // Charger les évaluations détaillées
-    this.loadEvaluationsDetaillees();
+    setTimeout(() => {
+      console.log('[LoadData] Lancement historique (2s)');
+      this.loadHistorique();
+    }, 2000);
   }
   
 
@@ -853,7 +842,8 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
       if (texte.id) {
         this.cp2iApi.getEvaluationsForTexte(texte.id).subscribe({
           next: (evaluations) => {
-            console.log('[EvalDetaillees] texte', texte.id, '→', evaluations);
+            console.timeEnd('[Fallback] evaluations');
+            console.log('[EvalDetaillees] texte', texte.id, '→', evaluations?.length, 'eval(s)');
             if (evaluations && evaluations.length > 0) {
               texte.corrections = evaluations.map((evaluation: any) => ({
                 id: evaluation.id,
@@ -866,7 +856,11 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
                 commentaires: evaluation.remarques,
                 correcteur_id: evaluation.correcteur_id
               }));
+              console.log('[EvalDetaillees] corrections mappées:', texte.corrections.length);
+            } else {
+              console.warn('[EvalDetaillees] aucune évaluation pour texte', texte.id);
             }
+            console.timeEnd('[LoadData] durée totale');
             this.calculateRealStats();
           },
           error: (error) => {
@@ -1581,22 +1575,20 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   }
   
   loadDataFallback() {
-    // Méthode de fallback en cas d'erreur de validation
+    console.log('[Fallback] Chargement textes - éditionRef:', this.getEditionRef());
+    console.time('[Fallback] textes');
     this.cp2iApi.getUserTexts(this.getEditionRef()).subscribe({
       next: (data) => {
+        console.timeEnd('[Fallback] textes');
         this.mesSoumissions = data.textes || [];
-        
-
-        
-        // Filtrer pour ne garder que le texte du participant connecté
+        console.log('[Fallback] textes reçus:', this.mesSoumissions.length, this.mesSoumissions.map((t:any) => t.id));
         this.mesSoumissions = this.mesSoumissions.slice(0, 1);
-        
-        // Charger les évaluations détaillées après le chargement des textes
-        // calculateRealStats sera appelé automatiquement après le chargement des évaluations
+        console.log('[Fallback] après slice(0,1):', this.mesSoumissions.length);
+        console.time('[Fallback] evaluations');
         this.loadEvaluationsDetaillees();
       },
       error: (error) => {
-        console.error('Erreur lors du chargement des textes (fallback):', error);
+        console.error('[Fallback] erreur textes:', error);
         this.mesSoumissions = [];
         this.calculateRealStats();
       }
