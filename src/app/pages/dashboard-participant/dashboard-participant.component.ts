@@ -310,7 +310,12 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
     { name: 'UGB Live', logo: 'Partenaires/UGB-LIVE.png' }
   ];
   
-  private subscriptions: Subscription[] = [];
+  private loadTimers: any[] = [];
+
+  private clearLoadTimers() {
+    this.loadTimers.forEach(t => clearTimeout(t));
+    this.loadTimers = [];
+  }
 
 
 
@@ -540,27 +545,27 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
 
   ngOnDestroy() {
     this.subscriptions.forEach(sub => sub.unsubscribe());
-    
-    // Nettoyer les event listeners
+    this.clearLoadTimers();
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', this.handleMobileLayout);
     }
   }
 
   loadData() {
+    this.clearLoadTimers();
     console.log('[LoadData] Début chargement - édition:', this.editionActive?.numero, '| user:', this.currentUser?.id);
     console.time('[LoadData] durée totale');
     this.loadDataFallback();
     this.calculateDeadline();
-    setTimeout(() => {
+    this.loadTimers.push(setTimeout(() => {
       console.log('[LoadData] Lancement classement + certificats (1s)');
       this.loadClassement();
       this.loadCertificats();
-    }, 1000);
-    setTimeout(() => {
+    }, 1000));
+    this.loadTimers.push(setTimeout(() => {
       console.log('[LoadData] Lancement historique (2s)');
       this.loadHistorique();
-    }, 2000);
+    }, 2000));
   }
   
 
@@ -1505,7 +1510,6 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   }
   
   calculateRealStats() {
-    // Calculer les vraies statistiques basées sur les textes chargés
     this.stats = {
       total_textes: this.mesSoumissions.length,
       textes_acceptes: this.mesSoumissions.filter(t => t.statut === 'accepte').length,
@@ -1513,14 +1517,7 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
       textes_en_attente: this.mesSoumissions.filter(t => t.statut === 'en_attente' || t.statut === 'brouillon').length,
       note_moyenne: this.calculateAverageNote()
     };
-    
-
-    
-    // Calculer le classement après les stats
-    this.loadClassement();
-    
-    // Recharger les certificats après le calcul des stats
-    this.loadCertificats();
+    console.log('[Stats] calculées:', this.stats);
   }
   
   calculateAverageNote(): number | null {
