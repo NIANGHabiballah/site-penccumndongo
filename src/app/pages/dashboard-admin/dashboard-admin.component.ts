@@ -1829,7 +1829,7 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   }
   
   loadDetailedEvaluations() {
-    const editionId = this.editionActive?.id ?? this.editionActive?.numero ?? 4;
+    const editionId = this.editionActive?.numero ?? 4;
     this.cp2iApi.getAllEvaluationsByEdition(editionId).subscribe({
       next: (data: any) => {
         const grouped: Record<number, any[]> = data.evaluations || {};
@@ -2300,7 +2300,7 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
 
     // 1 seul appel HTTP pour toutes les évaluations de l'édition
-    const editionId = this.editionActive?.id ?? this.editionActive?.numero ?? 4;
+    const editionId = this.editionActive?.numero ?? 4;
     this.cp2iApi.getAllEvaluationsByEdition(editionId).subscribe({
       next: (data) => {
         const grouped: Record<number, any[]> = data.evaluations || {};
