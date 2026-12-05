@@ -61,8 +61,8 @@ export class GestionFinanciereComponent implements OnInit {
   showDeleteModal = false;
   deleteTarget: { type: 'entree' | 'depense'; id: number } | null = null;
 
-  entreeForm: Entree = this.emptyEntree();
-  depenseForm: Depense = this.emptyDepense();
+  entreeForm: Entree = { edition_id: 4, categorie: 'soutien', libelle: '', montant: 0, statut: 'promesse' };
+  depenseForm: Depense = { edition_id: 4, categorie: 'divers', libelle: '', montant_prevu: 0, statut: 'prevu' };
   editingEntreeId: number | null = null;
   editingDepenseId: number | null = null;
 
@@ -186,8 +186,10 @@ export class GestionFinanciereComponent implements OnInit {
     const url = this.editingEntreeId
       ? `${this.baseUrl}/cp2i-finance.php?action=entree&id=${this.editingEntreeId}`
       : `${this.baseUrl}/cp2i-finance.php?action=entree`;
-    const method = this.editingEntreeId ? 'put' : 'post';
-    (this.http as any)[method](url, this.entreeForm, { headers: this.headers() }).subscribe({
+    const req$ = this.editingEntreeId
+      ? this.http.put(url, this.entreeForm, { headers: this.headers() })
+      : this.http.post(url, this.entreeForm, { headers: this.headers() });
+    req$.subscribe({
       next: (res: any) => {
         if (res.success) {
           this.toast(this.editingEntreeId ? 'Entrée mise à jour' : 'Entrée ajoutée', 'success');
@@ -219,8 +221,10 @@ export class GestionFinanciereComponent implements OnInit {
     const url = this.editingDepenseId
       ? `${this.baseUrl}/cp2i-finance.php?action=depense&id=${this.editingDepenseId}`
       : `${this.baseUrl}/cp2i-finance.php?action=depense`;
-    const method = this.editingDepenseId ? 'put' : 'post';
-    (this.http as any)[method](url, this.depenseForm, { headers: this.headers() }).subscribe({
+    const req$ = this.editingDepenseId
+      ? this.http.put(url, this.depenseForm, { headers: this.headers() })
+      : this.http.post(url, this.depenseForm, { headers: this.headers() });
+    req$.subscribe({
       next: (res: any) => {
         if (res.success) {
           this.toast(this.editingDepenseId ? 'Dépense mise à jour' : 'Dépense ajoutée', 'success');

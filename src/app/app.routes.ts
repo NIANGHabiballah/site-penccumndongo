@@ -110,7 +110,8 @@ export const routes: Routes = [
   { path: 'admin-formations', component: AdminFormationsComponent },
 
   // Interface gestion financière CP2i
-  { path: 'admin/finance', component: GestionFinanciereComponent, canActivate: [AuthGuard] },
+  { path: 'admin/finance', component: GestionFinanciereComponent, canActivate: [AuthGuard],
+    data: { role: 'admin' } },
   
   // Routes de récupération de mot de passe
   { path: 'forgot-password', component: ChangePasswordComponent },
