@@ -758,32 +758,38 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   
   loadClassement() {
     const editionId = this.editionActive?.numero ?? this.editionActive?.id;
+    console.log('[Classement] editionActive:', this.editionActive);
+    console.log('[Classement] editionId envoyé:', editionId);
+    console.log('[Classement] currentUser:', this.currentUser);
     this.cp2iApi.getClassement(editionId).subscribe({
       next: (data) => {
+        console.log('[Classement] réponse serveur:', data);
         if (data.success && data.participants) {
           const participants = data.participants;
           const monUserId = this.currentUser?.id;
           const totalTextes = data.total_textes || participants.length;
+          console.log('[Classement] monUserId:', monUserId, '| total_textes:', totalTextes, '| nb participants:', participants.length);
 
-          // Trouver le participant dans la liste
           const moi = participants.find((p: any) => p.user_id == monUserId);
+          console.log('[Classement] moi trouvé:', moi);
 
           if (!moi || moi.note_moyenne === null || moi.note_moyenne === undefined) {
-            // Pas encore évalué → En cours
+            console.log('[Classement] → En cours (pas de note)');
             this.classement = { position: null, total: totalTextes, enCours: true };
           } else {
-            // A une note → calculer la position parmi ceux qui ont une note
             const position = participants
               .filter((p: any) => p.note_moyenne !== null && p.note_moyenne !== undefined)
               .findIndex((p: any) => p.user_id == monUserId) + 1;
+            console.log('[Classement] → position:', position);
             this.classement = { position: position || null, total: totalTextes, enCours: false };
           }
         } else {
+          console.warn('[Classement] réponse invalide:', data);
           this.classement = { position: null, total: 0, enCours: true };
         }
       },
       error: (error) => {
-        console.warn('Classement indisponible:', error.status);
+        console.error('[Classement] erreur HTTP:', error);
         this.classement = { position: null, total: 0, enCours: true };
       }
     });
@@ -843,17 +849,16 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   }
   
   loadEvaluationsDetaillees() {
-    // Charger toutes les évaluations pour chaque texte basées sur texte_id
     this.mesSoumissions.forEach(texte => {
       if (texte.id) {
         this.cp2iApi.getEvaluationsForTexte(texte.id).subscribe({
           next: (evaluations) => {
+            console.log('[EvalDetaillees] texte', texte.id, '→', evaluations);
             if (evaluations && evaluations.length > 0) {
-              // Mapper les évaluations avec la structure attendue
               texte.corrections = evaluations.map((evaluation: any) => ({
                 id: evaluation.id,
                 note_totale: evaluation.note_totale,
-                note: evaluation.note_totale, // Compatibilité
+                note: evaluation.note_totale,
                 note_pertinence: evaluation.pertinence,
                 note_coherence: evaluation.coherence,
                 note_correction: evaluation.correction,
@@ -865,7 +870,7 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
             this.calculateRealStats();
           },
           error: (error) => {
-            console.warn('Impossible de charger les évaluations pour le texte', texte.id);
+            console.warn('[EvalDetaillees] erreur texte', texte.id, ':', error);
             this.calculateRealStats();
           }
         });
