@@ -1897,54 +1897,33 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   }
 
   getParticipantAverageNote(prenom: string, nom: string): number | null {
-    const participantTextes = this.textes.filter(t => 
+    const participantTextes = this.textes.filter(t =>
       t.prenom?.trim() === prenom?.trim() && t.nom?.trim() === nom?.trim()
     );
-    
     if (participantTextes.length === 0) return null;
-    
-    let totalNotes = 0;
-    let nombreTextes = 0;
-    
+
+    let totalNotes = 0, nombreTextes = 0;
+
     participantTextes.forEach(texte => {
-      // Vérifier plusieurs sources de notes
-      let noteTexte = null;
-      
-      // 1. Note directe du texte
-      if (texte.note && texte.note > 0) {
-        noteTexte = typeof texte.note === 'string' ? parseFloat(texte.note) : texte.note;
-      }
-      // 2. Note depuis les évaluations détaillées
-      else if (texte.real_evaluations && texte.real_evaluations.length > 0) {
-        const notesEvaluations = texte.real_evaluations
-          .filter((e: any) => e.note_totale && e.note_totale > 0)
-          .map((e: any) => parseFloat(e.note_totale));
-        
-        if (notesEvaluations.length > 0) {
-          noteTexte = notesEvaluations.reduce((sum: number, note: number) => sum + note, 0) / notesEvaluations.length;
+      // Priorité 1 : moyenne des évaluations détaillées
+      const evals = texte.real_evaluations || texte.detailed_evaluations || [];
+      if (evals.length > 0) {
+        const notes = evals
+          .map((e: any) => parseFloat(e.note_totale))
+          .filter((n: number) => !isNaN(n) && n > 0);
+        if (notes.length > 0) {
+          totalNotes += notes.reduce((s: number, n: number) => s + n, 0) / notes.length;
+          nombreTextes++;
+          return;
         }
       }
-      // 3. Note depuis detailed_evaluations
-      else if (texte.detailed_evaluations && texte.detailed_evaluations.length > 0) {
-        const notesEvaluations = texte.detailed_evaluations
-          .filter((e: any) => e.note_totale && e.note_totale > 0)
-          .map((e: any) => parseFloat(e.note_totale));
-        
-        if (notesEvaluations.length > 0) {
-          noteTexte = notesEvaluations.reduce((sum: number, note: number) => sum + note, 0) / notesEvaluations.length;
-        }
-      }
-      
-      if (noteTexte && noteTexte > 0) {
-        totalNotes += noteTexte;
-        nombreTextes++;
-      }
+      // Priorité 2 : note stockée (déjà une AVG depuis le fix PHP)
+      const note = texte.note ? parseFloat(texte.note) : null;
+      if (note && note > 0) { totalNotes += note; nombreTextes++; }
     });
-    
+
     if (nombreTextes === 0) return null;
-    
-    const moyenne = totalNotes / nombreTextes;
-    return Math.round(moyenne * 100) / 100;
+    return Math.round((totalNotes / nombreTextes) * 100) / 100;
   }
   
   getThemeLabel(theme: string): string {
@@ -2339,14 +2318,15 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
 
     this.participantsWithDetailedNotes = Array.from(participantsMap.values());
 
-    // Calculer note_moyenne depuis t.note (stable, synchrone)
+    // Calculer note_moyenne depuis les évaluations détaillées si dispo, sinon t.note
     this.participantsWithDetailedNotes.forEach(participant => {
       let total = 0, count = 0;
       participant.textes.forEach((texte: any) => {
+        // Utiliser t.note qui est désormais une AVG côté PHP
         const note = texte.note ? parseFloat(texte.note) : null;
         if (note && note > 0) { total += note; count++; }
       });
-      participant.note_moyenne = count > 0 ? total / count : null;
+      participant.note_moyenne = count > 0 ? Math.round((total / count) * 100) / 100 : null;
     });
 
     // Tri stable immédiat
@@ -2378,29 +2358,29 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     let countNotes = 0;
 
     participant.textes.forEach((texte: any) => {
+      // Priorité 1 : moyenne des évaluations détaillées (source la plus fiable)
+      if (texte.detailed_evaluations && texte.detailed_evaluations.length > 0) {
+        const notes = texte.detailed_evaluations
+          .map((e: any) => parseFloat(e.note_totale))
+          .filter((n: number) => !isNaN(n) && n > 0);
+        if (notes.length > 0) {
+          const avg = notes.reduce((s: number, n: number) => s + n, 0) / notes.length;
+          texte.note_moyenne = Math.round(avg * 100) / 100;
+          totalNotes += texte.note_moyenne;
+          countNotes++;
+          return;
+        }
+      }
+      // Priorité 2 : note stockée en base (déjà une moyenne depuis le fix PHP)
       const noteBase = texte.note ? parseFloat(texte.note) : null;
       if (noteBase && noteBase > 0) {
         texte.note_moyenne = noteBase;
         totalNotes += noteBase;
         countNotes++;
-      } else if (texte.detailed_evaluations && texte.detailed_evaluations.length > 0) {
-        let texteTotal = 0;
-        let texteCount = 0;
-        texte.detailed_evaluations.forEach((evaluation: any) => {
-          if (evaluation.note_totale && evaluation.note_totale > 0) {
-            texteTotal += parseFloat(evaluation.note_totale);
-            texteCount++;
-          }
-        });
-        if (texteCount > 0) {
-          texte.note_moyenne = texteTotal / texteCount;
-          totalNotes += texte.note_moyenne;
-          countNotes++;
-        }
       }
     });
 
-    participant.note_moyenne = countNotes > 0 ? totalNotes / countNotes : null;
+    participant.note_moyenne = countNotes > 0 ? Math.round((totalNotes / countNotes) * 100) / 100 : null;
   }
   
   getFilteredParticipantsNotes() {

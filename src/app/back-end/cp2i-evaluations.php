@@ -140,15 +140,7 @@ function saveEvaluation($user, $data) {
     try {
         $db->beginTransaction();
         
-        // 1. Mettre à jour cp2i_textes (comme avant)
-        $stmt = $db->prepare("
-            UPDATE cp2i_textes 
-            SET note = ?, commentaire = ?, statut = ?, updated_at = NOW()
-            WHERE id = ?
-        ");
-        $stmt->execute([$note, $commentaire, $statut, $texte_id]);
-        
-        // 2. NOUVEAU: Sauvegarder dans cp2i_evaluations avec les notes par critère
+        // 1. Sauvegarder l'évaluation dans cp2i_evaluations
         $stmt = $db->prepare("
             INSERT INTO cp2i_evaluations 
             (texte_id, correcteur_id, pertinence, coherence, correction, presentation, note_totale, remarques, created_at, updated_at)
@@ -163,8 +155,26 @@ function saveEvaluation($user, $data) {
             updated_at = NOW()
         ");
         $stmt->execute([$texte_id, $user['user_id'], $pertinence, $coherence, $correction, $presentation, $note, $commentaire]);
+
+        // 2. Recalculer la note moyenne du texte = AVG de toutes les évaluations
+        $stmt = $db->prepare("
+            SELECT AVG(note_totale) as note_moyenne, COUNT(*) as nb_evals
+            FROM cp2i_evaluations
+            WHERE texte_id = ? AND note_totale IS NOT NULL
+        ");
+        $stmt->execute([$texte_id]);
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+        $note_moyenne = $result['note_moyenne'] !== null ? round((float)$result['note_moyenne'], 2) : $note;
+
+        // 3. Mettre à jour cp2i_textes avec la note MOYENNE (pas la note du dernier correcteur)
+        $stmt = $db->prepare("
+            UPDATE cp2i_textes 
+            SET note = ?, commentaire = ?, statut = ?, updated_at = NOW()
+            WHERE id = ?
+        ");
+        $stmt->execute([$note_moyenne, $commentaire, $statut, $texte_id]);
         
-        // 3. Historique
+        // 4. Historique
         $stmt = $db->prepare("
             INSERT INTO cp2i_history (user_id, action, description) 
             VALUES (?, 'evaluation', ?)
