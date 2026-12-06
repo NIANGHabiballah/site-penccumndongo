@@ -2,10 +2,11 @@
 require_once 'config.php';
 setCorsHeaders();
 
-$user = verifyToken();
-if ($user['role'] !== 'admin') {
+// Sécurité minimale : clé secrète dans l'URL
+$secret = $_GET['secret'] ?? '';
+if ($secret !== 'penccum2026recalcul') {
     http_response_code(403);
-    echo json_encode(['error' => 'Accès réservé aux administrateurs']);
+    echo json_encode(['error' => 'Accès refusé']);
     exit;
 }
 
