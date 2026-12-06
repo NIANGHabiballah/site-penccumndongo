@@ -159,6 +159,7 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   currentNotesFilter = 'all';
   notesSearchTerm = '';
   notesLangFilter = 'all';
+  notesThemeFilter = 'all';
   
   // Cache pour les valeurs calculées (éviter les recalculs pendant change detection)
   private _cachedGlobalAverageNote: number | null = null;
@@ -190,6 +191,7 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   filteredTextes: any[] = [];
   textesStatutFilter: string = 'all';
   textesLangFilter: string = 'all';
+  textesThemeFilter: string = 'all';
   textesNoteSort: string = 'date_desc';
   textesSearchTerm: string = '';
   textesCorrigesFilter: string = 'all';
@@ -207,6 +209,9 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     }
     if (this.textesLangFilter !== 'all') {
       list = list.filter(t => t.langue?.toLowerCase() === this.textesLangFilter);
+    }
+    if (this.textesThemeFilter !== 'all') {
+      list = list.filter(t => t.theme === this.textesThemeFilter);
     }
     if (this.textesSearchTerm.trim()) {
       const s = this.textesSearchTerm.toLowerCase().trim();
@@ -2260,8 +2265,33 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   }
   
   getTopParticipants() {
-    // Utiliser directement les données filtrées pour la cohérence
     return this.getFilteredParticipantsNotes().slice(0, 5);
+  }
+
+  getAvailableThemes(): string[] {
+    const themes = new Set<string>();
+    this.textes.forEach(t => { if (t.theme) themes.add(t.theme); });
+    return Array.from(themes);
+  }
+
+  getTop10ByTheme(): { theme: string; label: string; participants: any[] }[] {
+    return this.getAvailableThemes().map(theme => {
+      const textesTheme = this.textes.filter(t => t.theme === theme && t.note && parseFloat(t.note) > 0);
+      const participantsMap = new Map<string, any>();
+      textesTheme.forEach(t => {
+        const key = t.user_id || `${t.prenom}_${t.nom}`;
+        if (!participantsMap.has(key)) {
+          participantsMap.set(key, { prenom: t.prenom, nom: t.nom, notes: [] });
+        }
+        participantsMap.get(key).notes.push(parseFloat(t.note));
+      });
+      const participants = Array.from(participantsMap.values()).map(p => ({
+        prenom: p.prenom,
+        nom: p.nom,
+        note_moyenne: Math.round((p.notes.reduce((s: number, n: number) => s + n, 0) / p.notes.length) * 100) / 100
+      })).sort((a, b) => b.note_moyenne - a.note_moyenne).slice(0, 10);
+      return { theme, label: this.getThemeLabel(theme), participants };
+    }).filter(t => t.participants.length > 0);
   }
   
   classementData: any[] = [];
@@ -2380,6 +2410,12 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     if (this.notesLangFilter !== 'all') {
       filtered = filtered.filter(p =>
         p.textes.some((t: any) => t.langue?.toLowerCase() === this.notesLangFilter)
+      );
+    }
+    // Filtrer par thème
+    if (this.notesThemeFilter !== 'all') {
+      filtered = filtered.filter(p =>
+        p.textes.some((t: any) => t.theme === this.notesThemeFilter)
       );
     }
 
