@@ -477,4 +477,17 @@ export class Cp2iApiService {
   repairNotesData(): Observable<any> {
     return this.http.post(`${this.baseUrl}/cp2i-dashboard.php?action=repair_notes_data`, {}, { headers: this.getHeaders() });
   }
+
+  // Manuscrit
+  getManuscritPreview(): Observable<any> {
+    return this.http.get(`${this.baseUrl}/cp2i-manuscrit.php?action=preview`, { headers: this.getHeaders() });
+  }
+
+  getManuscritUrl(): string {
+    return `${this.baseUrl}/cp2i-manuscrit.php?action=generate`;
+  }
+
+  getAuthToken(): string {
+    return localStorage.getItem('cp2i_token') || '';
+  }
 }

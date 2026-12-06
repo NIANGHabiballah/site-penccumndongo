@@ -105,6 +105,9 @@
       <div class="nav-item" [class.active]="currentView === 'authenticity'" (click)="setCurrentView('authenticity')">
         <i class="fas fa-shield-alt"></i> Vérification Authenticité
       </div>
+      <div class="nav-item" [class.active]="currentView === 'manuscrit'" (click)="setCurrentView('manuscrit')">
+        <i class="fas fa-book-open"></i> Manuscrit Recueil
+      </div>
 
       <div class="nav-item nav-item-finance" routerLink="/admin/finance">
         <i class="fas fa-coins"></i> Gestion Financière
@@ -2827,6 +2830,11 @@
       <!-- Vérification Authenticité -->
       <div *ngSwitchCase="'authenticity'" class="authenticity-section">
         <app-authenticity-admin></app-authenticity-admin>
+      </div>
+
+      <!-- Manuscrit Recueil -->
+      <div *ngSwitchCase="'manuscrit'" class="manuscrit-section">
+        <app-manuscrit [editionId]="editionActive?.numero ?? 4"></app-manuscrit>
       </div>
 
       <!-- Notes & Classement -->
