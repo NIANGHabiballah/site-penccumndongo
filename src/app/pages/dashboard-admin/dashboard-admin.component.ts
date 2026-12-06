@@ -146,22 +146,12 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     });
   }
 
-  // Participants de l'édition active (pour les KPIs du tableau de bord)
-  // Utilise classementData comme source primaire (arrive avant textes)
   get participantsEditionActive() {
-    // Source 1 : classement (arrive en ~300ms, avant textes)
-    if (this.classementData.length > 0) {
-      return Array.from({ length: this.classementData.length });
-    }
-    // Source 2 : textes (user_id uniques)
-    if (this.textes.length > 0) {
-      const uniqueIds = new Set(this.textes.map(t => t.user_id).filter(id => id));
-      if (uniqueIds.size > 0) return Array.from({ length: uniqueIds.size });
-    }
-    // Fallback sur users filtrés par date d'inscription
+    // Source unique : participants inscrits dans la période d'inscription de l'édition active
     const num = this.editionActive?.numero ?? 4;
-    if (num === 4) return this.participantsEdition4;
-    if (num === 3) return this.participantsEdition3;
+    const inscrits = this.getParticipantsByEdition(num);
+    if (inscrits.length > 0) return inscrits;
+    // Fallback : tous les participants si les dates ne sont pas encore chargées
     return this.participants;
   }
   
