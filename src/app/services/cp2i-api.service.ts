@@ -440,9 +440,13 @@ export class Cp2iApiService {
   }
 
   // Méthode pour récupérer le classement réel
-  getClassement(editionId?: number): Observable<any> {
-    const params = editionId ? `?edition_id=${editionId}` : '';
-    return this.http.get(`${this.baseUrl}/cp2i-classement.php${params}`, { headers: this.getHeaders() });
+  getClassement(editionId?: number, langue?: string, theme?: string): Observable<any> {
+    const p = new URLSearchParams();
+    if (editionId) p.set('edition_id', String(editionId));
+    if (langue)    p.set('langue', langue);
+    if (theme)     p.set('theme', theme);
+    const qs = p.toString() ? '?' + p.toString() : '';
+    return this.http.get(`${this.baseUrl}/cp2i-classement.php${qs}`, { headers: this.getHeaders() });
   }
 
   deleteTexte(texteId: number): Observable<any> {

@@ -229,26 +229,42 @@
               </div>
             </div>
             <div class="card-content">
+              <!-- Filtres classement -->
+              <div class="classement-filters">
+                <button class="clf-btn" [class.active]="classementFilter === 'all'" (click)="classementFilter = 'all'">
+                  <i class="fas fa-globe"></i> Tous
+                </button>
+                <button class="clf-btn" [class.active]="classementFilter === 'langue'"
+                  (click)="classementFilter = 'langue'"
+                  *ngIf="mesSoumissions[0]?.langue"
+                  [title]="mesSoumissions[0]?.langue | titlecase">
+                  <i class="fas fa-language"></i> {{mesSoumissions[0]?.langue | titlecase}}
+                </button>
+                <button class="clf-btn" [class.active]="classementFilter === 'theme'"
+                  (click)="classementFilter = 'theme'"
+                  *ngIf="mesSoumissions[0]?.theme">
+                  <i class="fas fa-tag"></i> Thème
+                </button>
+              </div>
+              <!-- Position -->
               <div>
-                <div class="number" *ngIf="classement?.position && !classement?.enCours; else noRanking">{{classement.position}}</div>
-                <ng-template #noRanking>
-                  <div class="number">-</div>
-                </ng-template>
-                <div class="label" *ngIf="classement?.position && !classement?.enCours; else enCoursLabel">
-                  Sur {{classement.total}} textes soumis
+                <div class="number" *ngIf="classementActif?.position && !classementActif?.enCours; else noRanking">{{classementActif.position}}</div>
+                <ng-template #noRanking><div class="number">-</div></ng-template>
+                <div class="label" *ngIf="classementActif?.position && !classementActif?.enCours; else enCoursLabel">
+                  Sur {{classementActif.total}} participant(s)
+                  <span *ngIf="classementFilter === 'langue'"> en {{mesSoumissions[0]?.langue | titlecase}}</span>
+                  <span *ngIf="classementFilter === 'theme'"> sur ce thème</span>
                 </div>
-                <ng-template #enCoursLabel>
-                  <div class="label">Classement en cours</div>
-                </ng-template>
+                <ng-template #enCoursLabel><div class="label">Classement en cours</div></ng-template>
               </div>
               <span class="status-badge"
-                    [class.status-completed]="classement?.position && classement?.position <= 3"
-                    [class.status-progress]="classement?.position && classement?.position > 3 && classement?.position <= Math.ceil(classement?.total * 0.5)"
-                    [class.status-pending]="!classement?.position || classement?.enCours || classement?.position > Math.ceil(classement?.total * 0.5)">
-                <span *ngIf="classement?.position && classement?.position <= 3">Excellent</span>
-                <span *ngIf="classement?.position && classement?.position > 3 && classement?.position <= Math.ceil(classement?.total * 0.5)">Bon niveau</span>
-                <span *ngIf="classement?.position && classement?.position > Math.ceil(classement?.total * 0.5) && !classement?.enCours">À améliorer</span>
-                <span *ngIf="!classement?.position || classement?.enCours">En cours</span>
+                    [class.status-completed]="classementActif?.position && classementActif?.position <= 3"
+                    [class.status-progress]="classementActif?.position && classementActif?.position > 3 && classementActif?.position <= Math.ceil(classementActif?.total * 0.5)"
+                    [class.status-pending]="!classementActif?.position || classementActif?.enCours || classementActif?.position > Math.ceil(classementActif?.total * 0.5)">
+                <span *ngIf="classementActif?.position && classementActif?.position <= 3">Excellent</span>
+                <span *ngIf="classementActif?.position && classementActif?.position > 3 && classementActif?.position <= Math.ceil(classementActif?.total * 0.5)">Bon niveau</span>
+                <span *ngIf="classementActif?.position && classementActif?.position > Math.ceil(classementActif?.total * 0.5) && !classementActif?.enCours">À améliorer</span>
+                <span *ngIf="!classementActif?.position || classementActif?.enCours">En cours</span>
               </span>
             </div>
           </div>

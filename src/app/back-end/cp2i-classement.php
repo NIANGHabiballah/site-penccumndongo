@@ -24,34 +24,41 @@ try {
         $editionNumero = $row ? (int)$row['numero'] : null;
     }
 
-    // Classement filtré par édition (edition_id dans cp2i_textes = numéro)
+    $langue = isset($_GET['langue']) ? trim($_GET['langue']) : null;
+    $theme  = isset($_GET['theme'])  ? trim($_GET['theme'])  : null;
+
+    // Construction dynamique des filtres
+    $whereExtra = '';
+    $params = [];
     if ($editionNumero) {
-        // Total textes soumis dans cette édition
-        $stmtTotal = $db->prepare("SELECT COUNT(*) FROM cp2i_textes WHERE edition_id = ?");
-        $stmtTotal->execute([$editionNumero]);
-        $totalTextes = (int)$stmtTotal->fetchColumn();
+        $whereExtra .= ' AND t.edition_id = ?';
+        $params[] = $editionNumero;
+    }
+    if ($langue) {
+        $whereExtra .= ' AND LOWER(t.langue) = LOWER(?)';
+        $params[] = $langue;
+    }
+    if ($theme) {
+        $whereExtra .= ' AND t.theme = ?';
+        $params[] = $theme;
+    }
 
-        $stmt = $db->prepare("
-            SELECT 
-                u.id as user_id,
-                u.nom, u.prenom,
-                COUNT(e.id) as nb_evaluations,
-                AVG(e.note_totale) as note_moyenne
-            FROM cp2i_users u
-            JOIN cp2i_textes t ON u.id = t.user_id AND t.edition_id = ?
-            LEFT JOIN cp2i_evaluations e ON t.id = e.texte_id
-            WHERE u.role = 'participant'
-            GROUP BY u.id, u.nom, u.prenom
-            ORDER BY AVG(e.note_totale) IS NULL ASC, AVG(e.note_totale) DESC, nb_evaluations DESC
-        ");
-        $stmt->execute([$editionNumero]);
-    } else {
-        $stmtTotal = $db->prepare("SELECT COUNT(*) FROM cp2i_textes");
-        $stmtTotal->execute();
-        $totalTextes = (int)$stmtTotal->fetchColumn();
+    // Total participants dans ce groupe
+    $sqlTotal = "SELECT COUNT(DISTINCT u.id)
+        FROM cp2i_users u
+        JOIN cp2i_textes t ON u.id = t.user_id
+        WHERE u.role = 'participant'" . $whereExtra;
+    $stmtTotal = $db->prepare($sqlTotal);
+    $stmtTotal->execute($params);
+    $totalParticipants = (int)$stmtTotal->fetchColumn();
 
-        $stmt = $db->prepare("
-            SELECT 
+    // Total textes (pour compatibilité)
+    $sqlTotalTextes = "SELECT COUNT(*) FROM cp2i_textes t WHERE 1=1" . $whereExtra;
+    $stmtTotalTextes = $db->prepare($sqlTotalTextes);
+    $stmtTotalTextes->execute($params);
+    $totalTextes = (int)$stmtTotalTextes->fetchColumn();
+
+    $sql = "SELECT
                 u.id as user_id,
                 u.nom, u.prenom,
                 COUNT(e.id) as nb_evaluations,
@@ -59,18 +66,18 @@ try {
             FROM cp2i_users u
             JOIN cp2i_textes t ON u.id = t.user_id
             LEFT JOIN cp2i_evaluations e ON t.id = e.texte_id
-            WHERE u.role = 'participant'
+            WHERE u.role = 'participant'" . $whereExtra . "
             GROUP BY u.id, u.nom, u.prenom
-            ORDER BY AVG(e.note_totale) IS NULL ASC, AVG(e.note_totale) DESC, nb_evaluations DESC
-        ");
-        $stmt->execute();
-    }
+            ORDER BY AVG(e.note_totale) IS NULL ASC, AVG(e.note_totale) DESC, nb_evaluations DESC";
+    $stmt = $db->prepare($sql);
+    $stmt->execute($params);
     $participants = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
     echo json_encode([
         'success' => true,
         'participants' => $participants,
-        'total_textes' => $totalTextes
+        'total_textes' => $totalTextes,
+        'total_participants' => $totalParticipants
     ]);
     
 } catch (Exception $e) {

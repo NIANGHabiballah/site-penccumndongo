@@ -50,6 +50,9 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   historique: any[] = [];
   certificats: any[] = [];
   classement: any = {};
+  classementLangue: any = {};
+  classementTheme: any = {};
+  classementFilter: 'all' | 'langue' | 'theme' = 'all';
   joursRestants = 0;
 
   Math = Math;
@@ -745,31 +748,57 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
   loadClassement() {
     const editionId = this.editionActive?.numero ?? this.editionActive?.id;
     const editionSnapshot = editionId;
+    const monUserId = this.currentUser?.id;
+
+    const buildClassement = (data: any, label: string) => {
+      if (!data.success || !data.participants) return { position: null, total: 0, enCours: true, label };
+      const participants = data.participants;
+      const total = data.total_participants || participants.length;
+      const moi = participants.find((p: any) => p.user_id == monUserId);
+      if (!moi || moi.note_moyenne === null || moi.note_moyenne === undefined) {
+        return { position: null, total, enCours: true, label };
+      }
+      const position = participants
+        .filter((p: any) => p.note_moyenne !== null && p.note_moyenne !== undefined)
+        .findIndex((p: any) => p.user_id == monUserId) + 1;
+      return { position: position || null, total, enCours: false, label };
+    };
+
+    // Classement global
     this.cp2iApi.getClassement(editionId).subscribe({
       next: (data) => {
-        // Ignorer la réponse si l'édition a changé entre-temps
         if (this.editionActive?.numero !== editionSnapshot && this.editionActive?.id !== editionSnapshot) return;
-        if (data.success && data.participants) {
-          const participants = data.participants;
-          const monUserId = this.currentUser?.id;
-          const totalTextes = data.total_textes || participants.length;
-          const moi = participants.find((p: any) => p.user_id == monUserId);
-          if (!moi || moi.note_moyenne === null || moi.note_moyenne === undefined) {
-            this.classement = { position: null, total: totalTextes, enCours: true };
-          } else {
-            const position = participants
-              .filter((p: any) => p.note_moyenne !== null && p.note_moyenne !== undefined)
-              .findIndex((p: any) => p.user_id == monUserId) + 1;
-            this.classement = { position: position || null, total: totalTextes, enCours: false };
-          }
-        } else {
-          this.classement = { position: null, total: 0, enCours: true };
-        }
+        this.classement = buildClassement(data, 'Tous les participants');
       },
-      error: () => {
-        this.classement = { position: null, total: 0, enCours: true };
-      }
+      error: () => { this.classement = { position: null, total: 0, enCours: true, label: 'Tous les participants' }; }
     });
+
+    // Classements par langue et thème (seulement si le participant a soumis un texte)
+    const texte = this.mesSoumissions[0];
+    if (texte?.langue) {
+      this.cp2iApi.getClassement(editionId, texte.langue).subscribe({
+        next: (data) => {
+          if (this.editionActive?.numero !== editionSnapshot && this.editionActive?.id !== editionSnapshot) return;
+          this.classementLangue = buildClassement(data, texte.langue);
+        },
+        error: () => { this.classementLangue = { position: null, total: 0, enCours: true }; }
+      });
+    }
+    if (texte?.theme) {
+      this.cp2iApi.getClassement(editionId, undefined, texte.theme).subscribe({
+        next: (data) => {
+          if (this.editionActive?.numero !== editionSnapshot && this.editionActive?.id !== editionSnapshot) return;
+          this.classementTheme = buildClassement(data, texte.theme);
+        },
+        error: () => { this.classementTheme = { position: null, total: 0, enCours: true }; }
+      });
+    }
+  }
+
+  get classementActif(): any {
+    if (this.classementFilter === 'langue') return this.classementLangue;
+    if (this.classementFilter === 'theme') return this.classementTheme;
+    return this.classement;
   }
   
   calculateRealRanking() {
@@ -1558,6 +1587,7 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
         if (this.getEditionRef() !== editionRef) return;
         this.mesSoumissions = (data.textes || []).slice(0, 1);
         this.loadEvaluationsDetaillees();
+        this.loadClassement();
       },
       error: () => {
         this.mesSoumissions = [];

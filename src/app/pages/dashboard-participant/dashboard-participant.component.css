@@ -3652,3 +3652,20 @@ body {
   line-height: 1.4;
 }
 .edition-archive-banner i { margin-right: 4px; color: #ffc107; }
+
+/* ── Filtres classement participant ───────────────────────────── */
+.classement-filters { display: flex; gap: .4rem; margin-bottom: .75rem; flex-wrap: wrap; }
+.clf-btn { padding: .25rem .6rem; border: 1.5px solid #d1d5db; border-radius: 20px; background: #f9fafb; color: #6b7280; font-size: .75rem; cursor: pointer; transition: all .2s; display: flex; align-items: center; gap: .3rem; }
+.clf-btn:hover { border-color: #7c3aed; color: #7c3aed; }
+.clf-btn.active { background: #7c3aed; border-color: #7c3aed; color: #fff; font-weight: 600; }
+
+/* ── Fix card classement ──────────────────────────────────────── */
+.card:has(.classement-filters) .card-content {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .5rem;
+}
+.card:has(.classement-filters) .status-badge {
+  align-self: flex-start;
+  white-space: nowrap;
+}
