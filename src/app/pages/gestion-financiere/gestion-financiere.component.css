@@ -372,3 +372,70 @@ textarea.form-control { resize: vertical; }
   .data-table th, .data-table td { padding: 8px 10px; }
   .form-row-2col { grid-template-columns: 1fr; }
 }
+
+/* ── TDR dynamique ───────────────────────────────────────────────────────── */
+.tdr-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.tdr-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tdr-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tdr-total-badge {
+  background: #0f3460;
+  color: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.btn-add-tdr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  background: #0f3460;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-add-tdr:hover { background: #1a4a8a; }
+
+.tdr-row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.btn-icon-danger:hover {
+  color: #dc2626;
+  background: #fee2e2;
+}
+
+.tdr-empty {
+  text-align: center;
+  color: #94a3b8;
+  font-style: italic;
+  padding: 1.5rem !important;
+}

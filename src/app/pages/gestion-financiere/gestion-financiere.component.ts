@@ -349,6 +349,14 @@ export class GestionFinanciereComponent implements OnInit {
     return map[statut] ?? statut;
   }
 
+  get tdrDepenses(): Depense[] {
+    return this.depenses;
+  }
+
+  get tdrTotal(): number {
+    return this.depenses.reduce((s, d) => s + +d.montant_prevu, 0);
+  }
+
   get totalEntreesEncaissees(): number {
     return this.filteredEntrees.filter(e => e.statut === 'encaisse').reduce((s, e) => s + +e.montant, 0);
   }

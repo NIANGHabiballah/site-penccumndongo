@@ -202,20 +202,42 @@
     </div>
 
     <div class="tdr-card">
-      <h3><i class="fa-solid fa-file-lines"></i> Budget de référence — TDR 4<sup>e</sup> édition (660 000 FCFA)</h3>
+      <div class="tdr-header">
+        <h3><i class="fa-solid fa-file-lines"></i> Budget de référence — TDR {{editionActive?.numero}}<sup>e</sup> édition</h3>
+        <div class="tdr-actions">
+          <span class="tdr-total-badge">Total : {{ formatMontant(tdrTotal) }}</span>
+          <button class="btn-add-tdr" (click)="openDepenseModal()">
+            <i class="fa-solid fa-plus"></i> Ajouter un poste
+          </button>
+        </div>
+      </div>
       <table class="tdr-table">
-        <thead><tr><th>Poste de dépense</th><th>Montant prévu</th></tr></thead>
+        <thead><tr><th>Poste de dépense</th><th>Montant prévu</th><th>Statut</th><th>Actions</th></tr></thead>
         <tbody>
-          <tr><td>Prestations (sonorisation, théâtre, déclamation, modérateurs)</td><td>150 000 FCFA</td></tr>
-          <tr><td>Photographe / vidéaste</td><td>50 000 FCFA</td></tr>
-          <tr><td>Trophées artistiques ×5</td><td>125 000 FCFA</td></tr>
-          <tr><td>Restauration cocktail — 200 personnes</td><td>150 000 FCFA</td></tr>
-          <tr><td>Eau + traiteur (jus et boissons) — 200 personnes</td><td>100 000 FCFA</td></tr>
-          <tr><td>Médailles personnalisées ×5</td><td>10 000 FCFA</td></tr>
-          <tr><td>Attestations de participation et de reconnaissance</td><td>35 000 FCFA</td></tr>
-          <tr><td>Tableaux PVC textes finalistes ×5</td><td>40 000 FCFA</td></tr>
-          <tr class="tdr-total"><td><strong>TOTAL</strong></td><td><strong>660 000 FCFA</strong></td></tr>
+          <tr *ngFor="let d of tdrDepenses">
+            <td>{{ d.libelle }}</td>
+            <td>{{ formatMontant(d.montant_prevu) }}</td>
+            <td><span class="badge" [ngClass]="getStatutClass(d.statut)">{{ getStatutLabel(d.statut) }}</span></td>
+            <td class="tdr-row-actions">
+              <button class="btn-icon" (click)="openDepenseModal(d)" title="Modifier">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button class="btn-icon btn-icon-danger" (click)="confirmDelete('depense', d.id!)" title="Supprimer">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="tdrDepenses.length === 0">
+            <td colspan="4" class="tdr-empty">Aucun poste de dépense pour cette édition.</td>
+          </tr>
         </tbody>
+        <tfoot>
+          <tr class="tdr-total">
+            <td><strong>TOTAL</strong></td>
+            <td><strong>{{ formatMontant(tdrTotal) }}</strong></td>
+            <td colspan="2"></td>
+          </tr>
+        </tfoot>
       </table>
     </div>
 
