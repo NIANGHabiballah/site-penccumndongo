@@ -589,7 +589,7 @@
                     <td>{{texte.langue | titlecase}}</td>
                     <td><span class="status-badge" [ngClass]="getStatusClass(texte.statut)">{{getStatusLabel(texte.statut)}}</span></td>
                     <td><span class="corriges-badge" [ngClass]="{'corriges-0': texte.nb_evaluations==0, 'corriges-partial': texte.nb_evaluations>0 && texte.nb_evaluations<3, 'corriges-full': texte.nb_evaluations==3}">{{texte.nb_evaluations ?? 0}}/3</span></td>
-                    <td>{{texte.note ? (texte.note | number:'1.1-1') + '/20' : '-'}}</td>
+                    <td>{{texte.note ? (texte.note | note:'/20') : '-'}}</td>
                     <td>{{texte.created_at | date:'dd/MM/yyyy'}}</td>
                   </tr>
                 </tbody>
@@ -603,7 +603,7 @@
                   <div data-label="Langue:">{{texte.langue | titlecase}}</div>
                   <div data-label="Statut:"><span class="status-badge" [ngClass]="getStatusClass(texte.statut)">{{getStatusLabel(texte.statut)}}</span></div>
                   <div data-label="Corrigés:"><span class="corriges-badge" [ngClass]="{'corriges-0': texte.nb_evaluations==0, 'corriges-partial': texte.nb_evaluations>0 && texte.nb_evaluations<3, 'corriges-full': texte.nb_evaluations==3}">{{texte.nb_evaluations ?? 0}}/3</span></div>
-                  <div data-label="Note:">{{texte.note ? (texte.note | number:'1.1-1') + '/20' : '-'}}</div>
+                  <div data-label="Note:">{{texte.note ? (texte.note | note:'/20') : '-'}}</div>
                   <div data-label="Date:">{{texte.created_at | date:'dd/MM/yyyy'}}</div>
                 </div>
               </div>
@@ -1278,7 +1278,7 @@
             <div class="stat-card-small">
               <div class="stat-icon"><i class="fas fa-star"></i></div>
               <div class="stat-info">
-                <span class="stat-number">{{selectedUser?.note_moyenne ? (selectedUser?.note_moyenne | number:'1.1-1') + '/20' : 'N/A'}}</span>
+                <span class="stat-number">{{selectedUser?.note_moyenne ? (selectedUser?.note_moyenne | note:'/20') : 'N/A'}}</span>
                 <span class="stat-label">Note moyenne</span>
               </div>
             </div>
@@ -1362,7 +1362,7 @@
           <div class="eval-stat-card average">
             <div class="eval-stat-icon"><i class="fas fa-star"></i></div>
             <div class="eval-stat-content">
-              <h3>{{stats.note_moyenne ? (stats.note_moyenne | number:'1.1-1') : 'N/A'}}</h3>
+              <h3>{{stats.note_moyenne ? (stats.note_moyenne | note) : 'N/A'}}</h3>
               <p>Note moyenne générale</p>
             </div>
           </div>
@@ -1416,7 +1416,7 @@
               </div>
               <div class="detail-item" *ngIf="texte.note">
                 <span class="label">Note attribuée:</span>
-                <span class="value note-display">{{texte.note}}/20</span>
+                <span class="value note-display">{{texte.note | note:'/20'}}</span>
               </div>
               <div class="detail-item" *ngIf="texte.commentaire">
                 <span class="label">Commentaire:</span>
@@ -1714,7 +1714,7 @@
             <div class="kpi-card-small warning">
               <div class="kpi-icon-small"><i class="fas fa-star"></i></div>
               <div class="kpi-content-small">
-                <h4>{{stats.note_moyenne ? (stats.note_moyenne | number:'1.1-1') : 'N/A'}}</h4>
+                <h4>{{stats.note_moyenne ? (stats.note_moyenne | note) : 'N/A'}}</h4>
                 <span>Note moyenne</span>
               </div>
             </div>
@@ -1906,7 +1906,7 @@
                 <div class="top10-item" *ngFor="let p of themeData.participants; let i = index">
                   <div class="top10-rank" [class.rank-gold]="i === 0" [class.rank-silver]="i === 1" [class.rank-bronze]="i === 2">{{i + 1}}</div>
                   <div class="top10-name">{{p.prenom}} {{p.nom}}</div>
-                  <div class="top10-note" [class.excellent]="p.note_moyenne >= 16" [class.good]="p.note_moyenne >= 12" [class.average]="p.note_moyenne >= 8" [class.poor]="p.note_moyenne < 8">{{p.note_moyenne | number:'1.2-2'}}/20</div>
+                  <div class="top10-note" [class.excellent]="p.note_moyenne >= 16" [class.good]="p.note_moyenne >= 12" [class.average]="p.note_moyenne >= 8" [class.poor]="p.note_moyenne < 8">{{p.note_moyenne | note:'2d/20'}}</div>
                 </div>
               </div>
             </div>
@@ -2828,7 +2828,7 @@
               </div>
               
               <div class="finaliste-score">
-                <div class="score-main">{{finaliste.note}}/20</div>
+                <div class="score-main">{{finaliste.note | note:'/20'}}</div>
                 <div class="score-details">
                   <span class="lang-rank">{{finaliste.rang_langue}}ème en {{finaliste.langue_selection}}</span>
                   <span class="submission-date">{{finaliste.created_at | date:'dd/MM/yyyy'}}</span>
@@ -2951,7 +2951,7 @@
                 <div class="summary-item">
                   <span class="summary-label">Note moyenne:</span>
                   <span class="summary-value note-display" [class.excellent]="participant.note_moyenne >= 16" [class.good]="participant.note_moyenne >= 12 && participant.note_moyenne < 16" [class.average]="participant.note_moyenne >= 8 && participant.note_moyenne < 12" [class.poor]="participant.note_moyenne < 8">
-                    {{participant.note_moyenne ? (participant.note_moyenne | number:'1.2-2') + '/20' : 'N/A'}}
+                    {{participant.note_moyenne ? (participant.note_moyenne | note:'2d/20') : 'N/A'}}
                   </span>
                 </div>
                 <button class="toggle-details-btn" (click)="toggleParticipantDetails(i)" [title]="participantDetailsVisible[i] ? 'Masquer' : 'Afficher'">
@@ -2972,7 +2972,7 @@
                       <span class="theme-tag">{{getThemeLabel(texte.theme)}}</span>
                       <span class="date-tag">{{texte.created_at | date:'dd/MM/yyyy'}}</span>
                       <span class="note-moyenne-texte" *ngIf="texte.note_moyenne">
-                        Moyenne: {{texte.note_moyenne | number:'1.2-2'}}/20
+                        Moyenne: {{texte.note_moyenne | note:'2d/20'}}
                       </span>
                     </div>
                   </div>
@@ -2998,7 +2998,7 @@
                           <div class="evaluation-note">
                             <span class="note-label">Note totale:</span>
                             <span class="note-value" [class.excellent]="evaluation.note_totale >= 16" [class.good]="evaluation.note_totale >= 12 && evaluation.note_totale < 16" [class.average]="evaluation.note_totale >= 8 && evaluation.note_totale < 12" [class.poor]="evaluation.note_totale < 8">
-                              {{evaluation.note_totale || 0}}/20
+                              {{(evaluation.note_totale ?? 0) | note:'/20'}}
                             </span>
                           </div>
                           
@@ -3006,19 +3006,19 @@
                           <div class="grille-evaluation">
                             <div class="critere-item">
                               <span class="critere-label">Pertinence</span>
-                              <span class="critere-score">{{evaluation.pertinence || 0}}/5</span>
+                              <span class="critere-score">{{(evaluation.pertinence ?? 0) | note:'/5'}}</span>
                             </div>
                             <div class="critere-item">
                               <span class="critere-label">Cohérence</span>
-                              <span class="critere-score">{{evaluation.coherence || 0}}/5</span>
+                              <span class="critere-score">{{(evaluation.coherence ?? 0) | note:'/5'}}</span>
                             </div>
                             <div class="critere-item">
                               <span class="critere-label">Correction de la langue</span>
-                              <span class="critere-score">{{evaluation.correction || 0}}/5</span>
+                              <span class="critere-score">{{(evaluation.correction ?? 0) | note:'/5'}}</span>
                             </div>
                             <div class="critere-item">
                               <span class="critere-label">Présentation</span>
-                              <span class="critere-score">{{evaluation.presentation || 0}}/5</span>
+                              <span class="critere-score">{{(evaluation.presentation ?? 0) | note:'/5'}}</span>
                             </div>
                           </div>
                           

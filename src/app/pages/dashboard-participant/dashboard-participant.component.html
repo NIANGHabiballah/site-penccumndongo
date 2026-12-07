@@ -185,7 +185,7 @@
             </div>
             <div class="card-content">
               <div>
-                <div class="number">{{stats.note_moyenne ? (stats.note_moyenne | number:'1.1-1') + '/20' : 'N/A'}}</div>
+                <div class="number">{{stats.note_moyenne ? (stats.note_moyenne | note:'2d/20') : 'N/A'}}</div>
                 <div class="label">Note moyenne</div>
               </div>
               <span class="status-badge status-progress">En cours</span>
@@ -308,7 +308,7 @@
               </div>
               <div class="submission-evaluation" *ngIf="stats.note_moyenne">
                 <div class="evaluation-note">
-                  <strong>Note moyenne: {{stats.note_moyenne | number:'1.1-1'}}/20</strong>
+                  <strong>Note moyenne: {{stats.note_moyenne | note:'2d/20'}}</strong>
                 </div>
                 <div class="evaluation-comment">
                   <p><em>Voir détails dans Résultats & Notes</em></p>
@@ -361,7 +361,7 @@
               <span class="stat-label">Textes soumis</span>
             </div>
             <div class="stat-item">
-              <span class="stat-number">{{stats.note_moyenne ? (stats.note_moyenne | number:'1.1-1') : 'N/A'}}</span>
+              <span class="stat-number">{{stats.note_moyenne ? (stats.note_moyenne | note:'2d') : 'N/A'}}</span>
               <span class="stat-label">Note moyenne</span>
             </div>
             <div class="stat-item">
@@ -446,7 +446,7 @@
             </div>
             <div class="submission-evaluation" *ngIf="stats.note_moyenne">
               <div class="evaluation-note">
-                <strong>Note moyenne: {{stats.note_moyenne | number:'1.1-1'}}/20</strong>
+                <strong>Note moyenne: {{stats.note_moyenne | note:'2d/20'}}</strong>
               </div>
               <div class="evaluation-comment">
                 <p><em>Voir détails dans Résultats & Notes</em></p>
@@ -490,7 +490,7 @@
             <h3>Performance Globale</h3>
             <div class="performance-stats">
               <div class="perf-item">
-                <span class="perf-number">{{stats.note_moyenne | number:'1.1-1'}}</span>
+                <span class="perf-number">{{stats.note_moyenne | note:'2d'}}</span>
                 <span class="perf-label">Note moyenne</span>
               </div>
               <div class="perf-item">
@@ -522,26 +522,26 @@
                     <h5>Correcteur {{i + 1}}</h5>
                   </div>
                   <div class="note-globale">
-                    <span class="note-value">{{correction.note_totale || correction.note}}/20</span>
+                    <span class="note-value">{{(correction.note_totale ?? correction.note) | note:'/20'}}</span>
                   </div>
                 </div>
                 
                 <div class="grille-evaluation">
                   <div class="critere-item">
                     <span class="critere-label">Pertinence</span>
-                    <span class="critere-score">{{correction.note_pertinence !== null && correction.note_pertinence !== undefined ? correction.note_pertinence : '0'}}/5</span>
+                    <span class="critere-score">{{(correction.note_pertinence ?? 0) | note:'/5'}}</span>
                   </div>
                   <div class="critere-item">
                     <span class="critere-label">Cohérence</span>
-                    <span class="critere-score">{{correction.note_coherence !== null && correction.note_coherence !== undefined ? correction.note_coherence : '0'}}/5</span>
+                    <span class="critere-score">{{(correction.note_coherence ?? 0) | note:'/5'}}</span>
                   </div>
                   <div class="critere-item">
                     <span class="critere-label">Correction de la langue</span>
-                    <span class="critere-score">{{correction.note_correction !== null && correction.note_correction !== undefined ? correction.note_correction : '0'}}/5</span>
+                    <span class="critere-score">{{(correction.note_correction ?? 0) | note:'/5'}}</span>
                   </div>
                   <div class="critere-item">
                     <span class="critere-label">Présentation</span>
-                    <span class="critere-score">{{correction.note_presentation !== null && correction.note_presentation !== undefined ? correction.note_presentation : '0'}}/5</span>
+                    <span class="critere-score">{{(correction.note_presentation ?? 0) | note:'/5'}}</span>
                   </div>
                 </div>
                 
@@ -840,7 +840,7 @@
                     
                     <div class="performance-stats">
                       <div class="stat-item" *ngIf="stats.note_moyenne">
-                        <span class="stat-value">{{stats.note_moyenne | number:'1.1-1'}}</span>
+                        <span class="stat-value">{{stats.note_moyenne | note:'2d'}}</span>
                         <span class="stat-label">Note / 20</span>
                       </div>
                       <div class="stat-item" *ngIf="classement?.position">
@@ -1117,7 +1117,7 @@
             
             <div class="performance-stats">
               <div class="stat-item" *ngIf="stats.note_moyenne">
-                <span class="stat-value">{{stats.note_moyenne | number:'1.1-1'}}</span>
+                <span class="stat-value">{{stats.note_moyenne | note:'2d'}}</span>
                 <span class="stat-label">Note / 20</span>
               </div>
               <div class="stat-item" *ngIf="classement?.position">

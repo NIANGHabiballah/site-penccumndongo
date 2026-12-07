@@ -138,8 +138,51 @@
       <!-- Liste des textes assignés -->
       <div *ngSwitchCase="'textes-assignes'" class="textes-list">
         <h2>Mes textes assignés</h2>
-        <div class="textes-grid" *ngIf="textesAssignes.length > 0; else noTextes">
-          <div class="texte-card" *ngFor="let texte of textesAssignes; let i = index" (click)="selectTexte(texte, i)">
+
+        <!-- Barre de recherche + filtres -->
+        <div class="list-filters">
+          <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" placeholder="Rechercher par titre, CP2i-XXX ou auteur…"
+                   [(ngModel)]="rechercheTexte" class="search-input">
+            <button *ngIf="rechercheTexte" class="search-clear" (click)="rechercheTexte=''">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="filter-row">
+            <button class="filter-btn" [class.active]="filtreStatut==='tous'"
+                    (click)="filtreStatut='tous'">Tous</button>
+            <button class="filter-btn" [class.active]="filtreStatut==='en_attente'"
+                    (click)="filtreStatut='en_attente'">À corriger</button>
+            <button class="filter-btn" [class.active]="filtreStatut==='corrige'"
+                    (click)="filtreStatut='corrige'">Corrigés</button>
+            <button class="filter-btn" [class.active]="filtreStatut==='brouillon'"
+                    (click)="filtreStatut='brouillon'">Brouillons</button>
+            <select [(ngModel)]="filtreTheme" class="filter-select">
+              <option value="">Tous les thèmes</option>
+              <option *ngFor="let th of getThemesUniques()" [value]="th">{{th}}</option>
+            </select>
+            <select [(ngModel)]="filtreLangue" class="filter-select">
+              <option value="">Toutes les langues</option>
+              <option value="francais">Français</option>
+              <option value="wolof">Wolof</option>
+              <option value="anglais">English</option>
+              <option value="arabe">العربية</option>
+            </select>
+            <button class="filter-btn filter-reset"
+                    *ngIf="rechercheTexte || filtreStatut!=='tous' || filtreTheme || filtreLangue"
+                    (click)="resetFiltres()">
+              <i class="fas fa-times"></i> Réinitialiser
+            </button>
+          </div>
+          <div class="filter-count">
+            {{getTextesFiltered().length}} / {{textesAssignes.length}} texte(s)
+          </div>
+        </div>
+
+          <div class="textes-grid" *ngIf="getTextesFiltered().length > 0; else noTextes">
+          <div class="texte-card" *ngFor="let texte of getTextesFiltered(); let i = index"
+               (click)="selectTexte(texte, i)">
             <div class="texte-header">
               <h3>{{texte.titre}}</h3>
               <span class="status-badge" [ngClass]="getStatusClass(texte.statut)">{{getStatusLabel(texte.statut)}}</span>
@@ -149,7 +192,7 @@
               <p><strong>Thème:</strong> {{texte.theme || 'Non spécifié'}}</p>
               <p><strong>Langue:</strong> {{texte.langue | titlecase}}</p>
               <p><strong>Soumis le:</strong> {{texte.created_at | date:'dd/MM/yyyy'}}</p>
-              <p *ngIf="texte.note"><strong>Note:</strong> {{texte.note}}/20</p>
+              <p *ngIf="texte.note"><strong>Note:</strong> {{texte.note | note:'/20'}}</p>
             </div>
           </div>
         </div>
@@ -206,24 +249,40 @@
             <div class="criteria-grid">
               <div class="criteria-item">
                 <span class="criteria-name">Pertinence</span>
-                <input type="number" min="0" max="5" step="0.5" [(ngModel)]="evaluationForm.pertinence" class="rating-input" (input)="validateNote('pertinence', $event)">
+                <input type="text" inputmode="decimal" placeholder="0 – 5"
+                       [ngModel]="noteDisplay('pertinence')"
+                       (ngModelChange)="onNoteChange('pertinence', $event)"
+                       (blur)="normalizeNote('pertinence', $event)"
+                       class="rating-input">
               </div>
               <div class="criteria-item">
                 <span class="criteria-name">Cohérence</span>
-                <input type="number" min="0" max="5" step="0.5" [(ngModel)]="evaluationForm.coherence" class="rating-input" (input)="validateNote('coherence', $event)">
+                <input type="text" inputmode="decimal" placeholder="0 – 5"
+                       [ngModel]="noteDisplay('coherence')"
+                       (ngModelChange)="onNoteChange('coherence', $event)"
+                       (blur)="normalizeNote('coherence', $event)"
+                       class="rating-input">
               </div>
               <div class="criteria-item">
                 <span class="criteria-name">Correction de la langue</span>
-                <input type="number" min="0" max="5" step="0.5" [(ngModel)]="evaluationForm.correction" class="rating-input" (input)="validateNote('correction', $event)">
+                <input type="text" inputmode="decimal" placeholder="0 – 5"
+                       [ngModel]="noteDisplay('correction')"
+                       (ngModelChange)="onNoteChange('correction', $event)"
+                       (blur)="normalizeNote('correction', $event)"
+                       class="rating-input">
               </div>
               <div class="criteria-item">
                 <span class="criteria-name">Présentation</span>
-                <input type="number" min="0" max="5" step="0.5" [(ngModel)]="evaluationForm.presentation" class="rating-input" (input)="validateNote('presentation', $event)">
+                <input type="text" inputmode="decimal" placeholder="0 – 5"
+                       [ngModel]="noteDisplay('presentation')"
+                       (ngModelChange)="onNoteChange('presentation', $event)"
+                       (blur)="normalizeNote('presentation', $event)"
+                       class="rating-input">
               </div>
             </div>
             
             <div class="total-score">
-              <div class="score-number">{{calculateTotal()}}/20</div>
+              <div class="score-number">{{calculateTotal() | note:'/20'}}</div>
               <div class="score-label">Note finale</div>
             </div>
             
@@ -267,7 +326,7 @@
             </div>
             <div class="historique-details">
               <p><strong>Identifiant:</strong> CP2i-{{item.id | number:'3.0-0'}}</p>
-              <p><strong>Note attribuée:</strong> {{item.note}}/20</p>
+              <p><strong>Note attribuée:</strong> {{item.note | note:'/20'}}</p>
               <p><strong>Date d'évaluation:</strong> {{item.updated_at | date:'dd/MM/yyyy à HH:mm'}}</p>
               <p *ngIf="item.commentaire"><strong>Commentaire:</strong> {{item.commentaire}}</p>
             </div>
@@ -601,7 +660,7 @@
                 <span class="perf-label">Textes corrigés</span>
               </div>
               <div class="perf-item">
-                <span class="perf-number">{{((stats.corriges / stats.assignes) * 100) || 0 | number:'1.0-0'}}%</span>
+                <span class="perf-number">{{(((stats.corriges / stats.assignes) * 100) || 0) | number:'1.0-0'}}%</span>
                 <span class="perf-label">Taux de completion</span>
               </div>
             </div>

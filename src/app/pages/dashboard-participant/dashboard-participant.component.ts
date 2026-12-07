@@ -14,12 +14,13 @@ import { MessageNotificationComponent } from '../../components/message-notificat
 import { ParticipantMessagesComponent } from '../participant-messages/participant-messages.component';
 import { ChatSupportService } from '../../services/chat-support.service';
 import { WhatsappPopupComponent } from '../../components/whatsapp-popup/whatsapp-popup.component';
+import { NotePipe } from '../../pipes/note.pipe';
 
 
 @Component({
   selector: 'app-dashboard-participant',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, ChatSupportComponent, ChatWidgetComponent, MessageNotificationComponent, ParticipantMessagesComponent, WhatsappPopupComponent],
+  imports: [CommonModule, RouterModule, FormsModule, ChatSupportComponent, ChatWidgetComponent, MessageNotificationComponent, ParticipantMessagesComponent, WhatsappPopupComponent, NotePipe],
   templateUrl: './dashboard-participant.component.html',
   styleUrls: ['./dashboard-participant.component.css', './participant-sections.css', './certificats-styles.css', './cert-verification-styles.css']
 })

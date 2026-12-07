@@ -4,11 +4,12 @@ import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { Cp2iApiService, User } from '../../services/cp2i-api.service';
+import { NotePipe } from '../../pipes/note.pipe';
 
 @Component({
   selector: 'app-dashboard-correcteur',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule],
+  imports: [CommonModule, RouterModule, FormsModule, NotePipe],
   templateUrl: './dashboard-correcteur.component.html',
   styleUrls: ['./dashboard-correcteur.component.css', './guide-styles.css']
 })
@@ -49,7 +50,13 @@ export class DashboardCorrecteurComponent implements OnInit, OnDestroy {
   
   // Messages
   currentMessageFilter = 'all';
-  
+
+  // Filtres liste textes assignés
+  rechercheTexte = '';
+  filtreStatut: 'tous' | 'en_attente' | 'corrige' | 'brouillon' = 'tous';
+  filtreTheme = '';
+  filtreLangue = '';
+
   private subscriptions: Subscription[] = [];
 
   constructor(
@@ -137,13 +144,32 @@ export class DashboardCorrecteurComponent implements OnInit, OnDestroy {
 
   loadTextesAssignes() {
     const edNum = this.editionActive?.numero ?? undefined;
+    // Mémoriser l'id du texte actuellement affiché avant le rechargement
+    const currentId = this.currentTexte?.id ?? null;
     this.cp2iApi.getCorrecteurTexts(edNum).subscribe({
       next: (data) => {
         this.textesAssignes = data.textes || [];
         this.calculerStats();
         if (this.textesAssignes.length > 0) {
-          this.currentTexte = this.textesAssignes[0];
-          this.loadEvaluationForm();
+          if (currentId !== null) {
+            // Retrouver le texte courant par son id dans la liste fraîche
+            const refreshed = this.textesAssignes.find(t => t.id === currentId);
+            if (refreshed) {
+              // Mettre à jour currentTexte avec les données fraîches du serveur
+              this.currentTexte = refreshed;
+              this.currentTexteIndex = this.textesAssignes.indexOf(refreshed);
+              // Recharger le formulaire uniquement si le texte a maintenant corrected_by_me
+              // (cas d'une première soumission) ; pour une modification les valeurs du
+              // formulaire sont déjà à jour et loadEvaluationForm les écraserait par les
+              // mêmes valeurs — on le fait quand même pour synchroniser rawNotes
+              this.loadEvaluationForm();
+            }
+            // Si le texte courant n'est plus dans la liste (cas improbable), ne rien faire
+          } else {
+            // Pas de texte courant : comportement initial inchangé
+            this.currentTexte = this.textesAssignes[0];
+            this.loadEvaluationForm();
+          }
         }
       },
       error: (error) => {
@@ -209,9 +235,10 @@ export class DashboardCorrecteurComponent implements OnInit, OnDestroy {
   }
 
   // Gestion des textes
-  selectTexte(texte: any, index: number) {
+  selectTexte(texte: any, _indexFiltre: number) {
     this.currentTexte = texte;
-    this.currentTexteIndex = index;
+    // Stocker l'index dans la liste complète pour que prev/next fonctionnent
+    this.currentTexteIndex = this.textesAssignes.indexOf(texte);
     this.loadEvaluationForm();
     this.setCurrentView('interface-correction');
   }
@@ -232,6 +259,11 @@ export class DashboardCorrecteurComponent implements OnInit, OnDestroy {
     }
   }
 
+  // Saisies brutes en cours de frappe (string, non encore normalisées)
+  private rawNotes: { [field: string]: string } = {
+    pertinence: '', coherence: '', correction: '', presentation: ''
+  };
+
   loadEvaluationForm() {
     if (this.currentTexte && this.currentTexte.corrected_by_me) {
       this.evaluationForm = {
@@ -248,32 +280,72 @@ export class DashboardCorrecteurComponent implements OnInit, OnDestroy {
         commentaire: '', statut: 'en_attente'
       };
     }
+    // Synchroniser les saisies brutes avec les valeurs du modèle
+    // pour que les champs s'ouvrent avec le bon affichage (ex. "3,5")
+    for (const f of ['pertinence', 'coherence', 'correction', 'presentation'] as const) {
+      const v = (this.evaluationForm as any)[f] as number;
+      this.rawNotes[f] = this.formatNoteForDisplay(v);
+    }
   }
 
-  // Évaluation
-  validateNote(field: string, event: any) {
-    // Accepter virgule ET point comme séparateur décimal
-    const raw = event.target.value.replace(',', '.');
-    const value = parseFloat(raw);
-    if (isNaN(value)) {
-      (this.evaluationForm as any)[field] = 0;
-      event.target.value = 0;
-      return;
+  // Formate un nombre pour l'affichage dans le champ : virgule, sans ".0" inutile
+  private formatNoteForDisplay(v: number): string {
+    if (v === 0) return '0';
+    // Arrondi au 0,5 le plus proche (sécurité)
+    const safe = Math.min(5, Math.max(0, Math.round(v * 2) / 2));
+    // 4.5 → "4,5" ; 4.0 → "4"
+    return safe % 1 === 0 ? String(safe) : String(safe).replace('.', ',');
+  }
+
+  // Retourne la valeur à afficher dans le champ (saisie en cours ou valeur formatée)
+  noteDisplay(field: string): string {
+    // Pendant la frappe on renvoie rawNotes ; si vide on renvoie la valeur formatée
+    const raw = this.rawNotes[field];
+    if (raw !== '' && raw !== undefined) return raw;
+    const v = (this.evaluationForm as any)[field] as number;
+    return this.formatNoteForDisplay(v);
+  }
+
+  // Appelé à chaque frappe : stocke la saisie brute, met à jour le modèle si parsable
+  onNoteChange(field: string, value: string) {
+    this.rawNotes[field] = value;
+    const normalized = String(value).replace(',', '.');
+    const num = parseFloat(normalized);
+    if (!isNaN(num)) {
+      // Mise à jour du modèle pendant la frappe pour que calculateTotal() soit réactif
+      // On ne borne pas encore (l'utilisateur peut être en train de saisir "0,5")
+      (this.evaluationForm as any)[field] = num;
     }
-    // Arrondir au 0.5 le plus proche, borner entre 0 et 5
-    const clamped = Math.min(5, Math.max(0, Math.round(value * 2) / 2));
+    // Si la saisie est vide ou non parsable, on ne touche pas le modèle (reste à 0)
+  }
+
+  // Appelé au blur : normalise, borne, formate avec virgule, met à jour champ et modèle
+  normalizeNote(field: string, event: any) {
+    const raw = String(event.target.value).replace(',', '.');
+    const num = parseFloat(raw);
+
+    let clamped: number;
+    if (isNaN(num) || event.target.value.trim() === '') {
+      clamped = 0;
+    } else {
+      clamped = Math.min(5, Math.max(0, Math.round(num * 2) / 2));
+      if (num > 5) {
+        this.showToast('La note maximum est de 5 points par critère', 'error');
+      }
+    }
+
     (this.evaluationForm as any)[field] = clamped;
-    event.target.value = clamped;
-    if (value > 5) {
-      this.showToast('La note maximum est de 5 points par critère', 'error');
-    }
+    const display = this.formatNoteForDisplay(clamped);
+    this.rawNotes[field] = display;
+    // Réécrire le champ avec virgule uniquement au blur (jamais pendant la frappe)
+    event.target.value = display;
   }
 
   calculateTotal(): number {
-    const p = parseFloat(String(this.evaluationForm.pertinence))   || 0;
-    const c = parseFloat(String(this.evaluationForm.coherence))    || 0;
-    const r = parseFloat(String(this.evaluationForm.correction))   || 0;
-    const s = parseFloat(String(this.evaluationForm.presentation)) || 0;
+    const p = (this.evaluationForm.pertinence   as number) || 0;
+    const c = (this.evaluationForm.coherence    as number) || 0;
+    const r = (this.evaluationForm.correction   as number) || 0;
+    const s = (this.evaluationForm.presentation as number) || 0;
     return Math.round((p + c + r + s) * 100) / 100;
   }
 
@@ -338,6 +410,41 @@ export class DashboardCorrecteurComponent implements OnInit, OnDestroy {
         this.showToast('Erreur lors de la validation', 'error');
       }
     });
+  }
+
+  // Filtres et recherche — liste textes assignés
+  getTextesFiltered(): any[] {
+    return this.textesAssignes.filter(t => {
+      const terme = this.rechercheTexte.trim().toLowerCase();
+      const matchRecherche = !terme ||
+        (t.titre || '').toLowerCase().includes(terme) ||
+        ('cp2i-' + String(t.id).padStart(3, '0')).includes(terme) ||
+        ((t.prenom || '') + ' ' + (t.nom || '')).toLowerCase().includes(terme);
+
+      const matchStatut =
+        this.filtreStatut === 'tous' ? true :
+        this.filtreStatut === 'corrige' ? (t.corrected_by_me === true) :
+        this.filtreStatut === 'en_attente' ? (!t.corrected_by_me && t.statut !== 'brouillon') :
+        t.statut === this.filtreStatut;
+
+      const matchTheme  = !this.filtreTheme  || t.theme  === this.filtreTheme;
+      const matchLangue = !this.filtreLangue || t.langue === this.filtreLangue;
+
+      return matchRecherche && matchStatut && matchTheme && matchLangue;
+    });
+  }
+
+  getThemesUniques(): string[] {
+    return [...new Set(
+      this.textesAssignes.map(t => t.theme).filter(Boolean)
+    )].sort() as string[];
+  }
+
+  resetFiltres() {
+    this.rechercheTexte = '';
+    this.filtreStatut   = 'tous';
+    this.filtreTheme    = '';
+    this.filtreLangue   = '';
   }
 
   // Utilitaires

@@ -9,11 +9,12 @@ import { ChatSupportService } from '../../services/chat-support.service';
 import { AdminChatComponent } from '../admin-chat/admin-chat.component';
 import { AuthenticityAdminComponent } from '../../components/authenticity-admin/authenticity-admin.component';
 import { ManuscritComponent } from '../manuscrit/manuscrit.component';
+import { NotePipe } from '../../pipes/note.pipe';
 
 @Component({
   selector: 'app-dashboard-admin',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, AdminChatComponent, AuthenticityAdminComponent, ManuscritComponent],
+  imports: [CommonModule, RouterModule, FormsModule, AdminChatComponent, AuthenticityAdminComponent, ManuscritComponent, NotePipe],
   templateUrl: './dashboard-admin.component.html',
   styleUrls: ['./dashboard-admin.component.css']
 })
@@ -1858,7 +1859,11 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
   getNoteMoyenne(): string {
     if (this.stats.note_moyenne !== null && this.stats.note_moyenne !== undefined && this.stats.note_moyenne > 0) {
       const moyenne = typeof this.stats.note_moyenne === 'string' ? parseFloat(this.stats.note_moyenne) : this.stats.note_moyenne;
-      return moyenne.toFixed(1) + '/20';
+      // Entier → "16/20" ; demi-point → "16,5/20"
+      const fmt = moyenne % 1 === 0
+        ? String(Math.round(moyenne))
+        : moyenne.toFixed(1).replace('.', ',');
+      return fmt + '/20';
     }
     return 'N/A';
   }
@@ -2866,8 +2871,8 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
       langStats.set(langue, {total: current.total + parseFloat(texte.note), count: current.count + 1});
     });
     return Array.from(langStats.entries()).map(([langue, stats]) => ({
-      langue, moyenne: (stats.total / stats.count).toFixed(1), count: stats.count
-    })).sort((a, b) => parseFloat(b.moyenne) - parseFloat(a.moyenne));
+      langue, moyenne: (stats.total / stats.count).toFixed(1).replace('.', ','), count: stats.count
+    })).sort((a, b) => parseFloat(b.moyenne.replace(',', '.')) - parseFloat(a.moyenne.replace(',', '.')));
   }
   
   getQualityTrend(): string {
@@ -2910,8 +2915,8 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     });
     return Array.from(cityStats.entries())
       .filter(([_, stats]) => stats.count > 0)
-      .map(([ville, stats]) => ({ville, moyenne: (stats.total / stats.count).toFixed(1), participants: stats.participants}))
-      .sort((a, b) => parseFloat(b.moyenne) - parseFloat(a.moyenne)).slice(0, 5);
+      .map(([ville, stats]) => ({ville, moyenne: (stats.total / stats.count).toFixed(1).replace('.', ','), participants: stats.participants}))
+      .sort((a, b) => parseFloat(b.moyenne.replace(',', '.')) - parseFloat(a.moyenne.replace(',', '.'))).slice(0, 5);
   }
   
   getUniqueCitiesCount(): number {
