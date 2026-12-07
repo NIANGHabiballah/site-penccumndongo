@@ -55,11 +55,11 @@ function getStats($user, $edition_id = null) {
                 SUM(CASE WHEN statut = 'accepte' THEN 1 ELSE 0 END) as textes_acceptes,
                 SUM(CASE WHEN statut = 'refuse' THEN 1 ELSE 0 END) as textes_refuses,
                 SUM(CASE WHEN statut = 'en_attente' THEN 1 ELSE 0 END) as textes_en_attente,
-                AVG(CASE WHEN note IS NOT NULL THEN note ELSE NULL END) as note_moyenne
+                ROUND((SELECT AVG(e.note_totale) FROM cp2i_evaluations e JOIN cp2i_textes t2 ON e.texte_id = t2.id WHERE t2.user_id = ?), 2) as note_moyenne
             FROM cp2i_textes 
             WHERE user_id = ?
         ");
-        $stmt->execute([$user['user_id']]);
+        $stmt->execute([$user['user_id'], $user['user_id']]);
         $stats = $stmt->fetch(PDO::FETCH_ASSOC);
         
         // Derniers textes

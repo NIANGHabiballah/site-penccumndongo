@@ -86,9 +86,14 @@ function getParticipantHistory($user) {
     
     // Évaluations reçues
     $stmt = $db->prepare("
-        SELECT t.titre, t.note, t.updated_at 
-        FROM cp2i_textes t 
-        WHERE t.user_id = ? AND t.note IS NOT NULL 
+        SELECT t.titre,
+               ROUND(AVG(e.note_totale), 2) as note,
+               t.updated_at 
+        FROM cp2i_textes t
+        LEFT JOIN cp2i_evaluations e ON t.id = e.texte_id
+        WHERE t.user_id = ?
+        GROUP BY t.id, t.titre, t.updated_at
+        HAVING note IS NOT NULL
         ORDER BY t.updated_at
     ");
     $stmt->execute([$user['user_id']]);
@@ -115,9 +120,12 @@ function getDetailedEvaluations($user) {
     
     // Récupérer les textes du participant avec leurs évaluations
     $stmt = $db->prepare("
-        SELECT t.id, t.titre, t.statut, t.note as note_moyenne
+        SELECT t.id, t.titre, t.statut,
+               ROUND(AVG(e.note_totale), 2) as note_moyenne
         FROM cp2i_textes t
+        LEFT JOIN cp2i_evaluations e ON t.id = e.texte_id
         WHERE t.user_id = ?
+        GROUP BY t.id, t.titre, t.statut
         ORDER BY t.created_at DESC
     ");
     $stmt->execute([$user['user_id']]);
