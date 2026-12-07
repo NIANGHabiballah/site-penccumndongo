@@ -157,15 +157,24 @@ function saveEvaluation($user, $data) {
         ");
         $stmt->execute([$texte_id, $user['user_id'], $pertinence, $coherence, $correction, $presentation, $note, $commentaire]);
 
-        // 2. Recalculer la note dans cp2i_textes = somme exacte des critères de CETTE évaluation
-        //    (pas une moyenne : chaque correcteur a sa propre note_totale dans cp2i_evaluations)
-        //    cp2i_textes.note stocke la note de la dernière évaluation enregistrée pour ce texte
+        // 2. Recalculer cp2i_textes.note = moyenne des note_totale de TOUS les correcteurs
+        //    note_totale de chaque correcteur = somme de ses 4 critères (/5 chacun = /20 total)
+        //    note moyenne = (note_correcteur1 + note_correcteur2 + note_correcteur3) / nb_correcteurs
+        $stmt = $db->prepare("
+            SELECT AVG(note_totale) as note_moyenne
+            FROM cp2i_evaluations
+            WHERE texte_id = ? AND note_totale IS NOT NULL
+        ");
+        $stmt->execute([$texte_id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        $note_moyenne = round((float)($row['note_moyenne'] ?? $note), 2);
+
         $stmt = $db->prepare("
             UPDATE cp2i_textes 
             SET note = ?, commentaire = ?, statut = ?, updated_at = NOW()
             WHERE id = ?
         ");
-        $stmt->execute([$note, $commentaire, $statut, $texte_id]);
+        $stmt->execute([$note_moyenne, $commentaire, $statut, $texte_id]);
         
         // 4. Historique
         $stmt = $db->prepare("
