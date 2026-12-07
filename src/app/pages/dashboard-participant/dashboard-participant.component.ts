@@ -1543,11 +1543,7 @@ export class DashboardParticipantComponent implements OnInit, OnDestroy, AfterVi
             nombreEvaluations++;
           }
         });
-      } else if (texte.note && !isNaN(texte.note)) {
-        // Fallback sur la note du texte si pas de corrections détaillées
-        totalNotes += parseFloat(texte.note);
-        nombreEvaluations++;
-      }
+      // Pas de fallback sur texte.note (plus mis à jour) — on ignore si pas de corrections
     });
     
 
