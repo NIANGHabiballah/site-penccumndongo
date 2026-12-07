@@ -206,19 +206,19 @@
             <div class="criteria-grid">
               <div class="criteria-item">
                 <span class="criteria-name">Pertinence</span>
-                <input type="number" min="0" max="5" [(ngModel)]="evaluationForm.pertinence" class="rating-input" (input)="validateNote('pertinence', $event)">
+                <input type="number" min="0" max="5" step="0.5" [(ngModel)]="evaluationForm.pertinence" class="rating-input" (input)="validateNote('pertinence', $event)">
               </div>
               <div class="criteria-item">
                 <span class="criteria-name">Cohérence</span>
-                <input type="number" min="0" max="5" [(ngModel)]="evaluationForm.coherence" class="rating-input" (input)="validateNote('coherence', $event)">
+                <input type="number" min="0" max="5" step="0.5" [(ngModel)]="evaluationForm.coherence" class="rating-input" (input)="validateNote('coherence', $event)">
               </div>
               <div class="criteria-item">
                 <span class="criteria-name">Correction de la langue</span>
-                <input type="number" min="0" max="5" [(ngModel)]="evaluationForm.correction" class="rating-input" (input)="validateNote('correction', $event)">
+                <input type="number" min="0" max="5" step="0.5" [(ngModel)]="evaluationForm.correction" class="rating-input" (input)="validateNote('correction', $event)">
               </div>
               <div class="criteria-item">
                 <span class="criteria-name">Présentation</span>
-                <input type="number" min="0" max="5" [(ngModel)]="evaluationForm.presentation" class="rating-input" (input)="validateNote('presentation', $event)">
+                <input type="number" min="0" max="5" step="0.5" [(ngModel)]="evaluationForm.presentation" class="rating-input" (input)="validateNote('presentation', $event)">
               </div>
             </div>
             

@@ -234,44 +234,47 @@ export class DashboardCorrecteurComponent implements OnInit, OnDestroy {
 
   loadEvaluationForm() {
     if (this.currentTexte && this.currentTexte.corrected_by_me) {
-      // Utiliser les données déjà récupérées
       this.evaluationForm = {
-        pertinence: this.currentTexte.pertinence || 0,
-        coherence: this.currentTexte.coherence || 0,
-        correction: this.currentTexte.correction || 0,
-        presentation: this.currentTexte.presentation || 0,
+        pertinence:   parseFloat(String(this.currentTexte.pertinence))   || 0,
+        coherence:    parseFloat(String(this.currentTexte.coherence))    || 0,
+        correction:   parseFloat(String(this.currentTexte.correction))   || 0,
+        presentation: parseFloat(String(this.currentTexte.presentation)) || 0,
         commentaire: this.currentTexte.commentaire || '',
         statut: this.currentTexte.statut || 'en_attente'
       };
     } else {
-      // Formulaire vide pour nouveau texte
       this.evaluationForm = {
-        pertinence: 0,
-        coherence: 0,
-        correction: 0,
-        presentation: 0,
-        commentaire: '',
-        statut: 'en_attente'
+        pertinence: 0, coherence: 0, correction: 0, presentation: 0,
+        commentaire: '', statut: 'en_attente'
       };
     }
   }
 
   // Évaluation
   validateNote(field: string, event: any) {
-    const value = parseInt(event.target.value);
-    if (value > 5) {
-      (this.evaluationForm as any)[field] = 5;
-      event.target.value = 5;
-      this.showToast('La note maximum est de 5 points par critère', 'error');
-    } else if (value < 0) {
+    // Accepter virgule ET point comme séparateur décimal
+    const raw = event.target.value.replace(',', '.');
+    const value = parseFloat(raw);
+    if (isNaN(value)) {
       (this.evaluationForm as any)[field] = 0;
       event.target.value = 0;
+      return;
+    }
+    // Arrondir au 0.5 le plus proche, borner entre 0 et 5
+    const clamped = Math.min(5, Math.max(0, Math.round(value * 2) / 2));
+    (this.evaluationForm as any)[field] = clamped;
+    event.target.value = clamped;
+    if (value > 5) {
+      this.showToast('La note maximum est de 5 points par critère', 'error');
     }
   }
 
   calculateTotal(): number {
-    return this.evaluationForm.pertinence + this.evaluationForm.coherence + 
-           this.evaluationForm.correction + this.evaluationForm.presentation;
+    const p = parseFloat(String(this.evaluationForm.pertinence))   || 0;
+    const c = parseFloat(String(this.evaluationForm.coherence))    || 0;
+    const r = parseFloat(String(this.evaluationForm.correction))   || 0;
+    const s = parseFloat(String(this.evaluationForm.presentation)) || 0;
+    return Math.round((p + c + r + s) * 100) / 100;
   }
 
   saveDraft() {
@@ -279,10 +282,10 @@ export class DashboardCorrecteurComponent implements OnInit, OnDestroy {
     
     const evaluationData = {
       texte_id: this.currentTexte.id,
-      pertinence: this.evaluationForm.pertinence,
-      coherence: this.evaluationForm.coherence,
-      correction: this.evaluationForm.correction,
-      presentation: this.evaluationForm.presentation,
+      pertinence:   parseFloat(String(this.evaluationForm.pertinence))   || 0,
+      coherence:    parseFloat(String(this.evaluationForm.coherence))    || 0,
+      correction:   parseFloat(String(this.evaluationForm.correction))   || 0,
+      presentation: parseFloat(String(this.evaluationForm.presentation)) || 0,
       note: this.calculateTotal(),
       commentaire: this.evaluationForm.commentaire,
       statut: 'brouillon'
@@ -312,10 +315,10 @@ export class DashboardCorrecteurComponent implements OnInit, OnDestroy {
     
     const evaluationData = {
       texte_id: this.currentTexte.id,
-      pertinence: this.evaluationForm.pertinence,
-      coherence: this.evaluationForm.coherence,
-      correction: this.evaluationForm.correction,
-      presentation: this.evaluationForm.presentation,
+      pertinence:   parseFloat(String(this.evaluationForm.pertinence))   || 0,
+      coherence:    parseFloat(String(this.evaluationForm.coherence))    || 0,
+      correction:   parseFloat(String(this.evaluationForm.correction))   || 0,
+      presentation: parseFloat(String(this.evaluationForm.presentation)) || 0,
       note: this.calculateTotal(),
       commentaire: this.evaluationForm.commentaire,
       statut: this.calculateTotal() >= 10 ? 'accepte' : 'refuse'
