@@ -126,16 +126,16 @@ function getDetailedEvaluations($user) {
     $evaluations = [];
     
     foreach ($textes as $texte) {
-        // Récupérer les évaluations de chaque correcteur pour ce texte
+        // Récupérer les évaluations sans dépendre de cp2i_affectations
+        // note_totale recalculée en SQL pour être toujours exacte
         $stmt = $db->prepare("
             SELECT 
+                (COALESCE(e.pertinence,0) + COALESCE(e.coherence,0) + COALESCE(e.correction,0) + COALESCE(e.presentation,0)) AS note_totale,
                 e.pertinence, e.coherence, e.correction, e.presentation,
-                e.note_totale, e.remarques, e.created_at,
-                u.id as correcteur_id,
+                e.remarques, e.created_at,
+                e.correcteur_id,
                 ROW_NUMBER() OVER (ORDER BY e.created_at) as correcteur_numero
             FROM cp2i_evaluations e
-            JOIN cp2i_affectations a ON e.texte_id = a.texte_id AND e.correcteur_id = a.correcteur_id
-            JOIN cp2i_users u ON e.correcteur_id = u.id
             WHERE e.texte_id = ?
             ORDER BY e.created_at
         ");

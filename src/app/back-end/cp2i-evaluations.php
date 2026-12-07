@@ -122,12 +122,13 @@ function getEvaluations($user) {
 function saveEvaluation($user, $data) {
     $db = getDB();
     
-    $texte_id = $data['texte_id'] ?? 0;
-    $pertinence = $data['pertinence'] ?? 0;
-    $coherence = $data['coherence'] ?? 0;
-    $correction = $data['correction'] ?? 0;
-    $presentation = $data['presentation'] ?? 0;
-    $note = $pertinence + $coherence + $correction + $presentation;
+    $texte_id    = (int)($data['texte_id']    ?? 0);
+    $pertinence  = (float)($data['pertinence']  ?? 0);
+    $coherence   = (float)($data['coherence']   ?? 0);
+    $correction  = (float)($data['correction']  ?? 0);
+    $presentation= (float)($data['presentation']?? 0);
+    // Recalcul atomique : la note_totale est TOUJOURS la somme exacte des 4 critères
+    $note = round($pertinence + $coherence + $correction + $presentation, 2);
     $commentaire = $data['commentaire'] ?? '';
     $statut = $data['statut'] ?? 'en_attente';
     
@@ -156,23 +157,15 @@ function saveEvaluation($user, $data) {
         ");
         $stmt->execute([$texte_id, $user['user_id'], $pertinence, $coherence, $correction, $presentation, $note, $commentaire]);
 
-        // 2. Recalculer la note moyenne du texte = AVG de toutes les évaluations
-        $stmt = $db->prepare("
-            SELECT AVG(note_totale) as note_moyenne, COUNT(*) as nb_evals
-            FROM cp2i_evaluations
-            WHERE texte_id = ? AND note_totale IS NOT NULL
-        ");
-        $stmt->execute([$texte_id]);
-        $result = $stmt->fetch(PDO::FETCH_ASSOC);
-        $note_moyenne = $result['note_moyenne'] !== null ? round((float)$result['note_moyenne'], 2) : $note;
-
-        // 3. Mettre à jour cp2i_textes avec la note MOYENNE (pas la note du dernier correcteur)
+        // 2. Recalculer la note dans cp2i_textes = somme exacte des critères de CETTE évaluation
+        //    (pas une moyenne : chaque correcteur a sa propre note_totale dans cp2i_evaluations)
+        //    cp2i_textes.note stocke la note de la dernière évaluation enregistrée pour ce texte
         $stmt = $db->prepare("
             UPDATE cp2i_textes 
             SET note = ?, commentaire = ?, statut = ?, updated_at = NOW()
             WHERE id = ?
         ");
-        $stmt->execute([$note_moyenne, $commentaire, $statut, $texte_id]);
+        $stmt->execute([$note, $commentaire, $statut, $texte_id]);
         
         // 4. Historique
         $stmt = $db->prepare("

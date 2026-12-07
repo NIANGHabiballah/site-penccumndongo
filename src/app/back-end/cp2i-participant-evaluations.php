@@ -22,7 +22,8 @@ try {
             e.coherence,
             e.correction,
             e.presentation,
-            e.note_totale,
+            -- Recalcul forcé côté SQL pour garantir la cohérence
+            (COALESCE(e.pertinence,0) + COALESCE(e.coherence,0) + COALESCE(e.correction,0) + COALESCE(e.presentation,0)) AS note_totale,
             e.remarques,
             e.created_at,
             u.nom as correcteur_nom,
@@ -30,7 +31,7 @@ try {
         FROM cp2i_textes t
         LEFT JOIN cp2i_evaluations e ON t.id = e.texte_id
         LEFT JOIN cp2i_users u ON e.correcteur_id = u.id
-        WHERE t.participant_id = ?
+        WHERE t.user_id = ?
         ORDER BY t.id, e.created_at
     ");
     
