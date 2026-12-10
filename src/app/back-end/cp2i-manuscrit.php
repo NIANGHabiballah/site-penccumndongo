@@ -48,8 +48,8 @@ function getMembreJury4eEdition() {
 }
 
 function getTextes4eEdition() {
+    $db = getDB();
     $stmt = $db->prepare("
-        SELECT t.id, t.titre, t.contenu, t.langue, t.theme, t.statut,
                u.nom, u.prenom, u.ville
         FROM cp2i_textes t
         JOIN cp2i_users u ON t.user_id = u.id
@@ -106,9 +106,14 @@ function formatAuteurRecueil($prenom, $nom) {
 }
 
 function groupByTheme($textes) {
+    // Ordre des chapitres voulu (emprise_ecrans exclu car vide en édition 4)
+    $ordreChapitres = ['flicage_couple', 'mots_silence', 'pression_sociale', 'taaru_senegal'];
+
     $grouped = [];
     foreach ($textes as $t) {
         $theme = $t['theme'] ?: 'non_specifie';
+        // Exclure les thèmes hors liste (ex. emprise_ecrans)
+        if (!in_array($theme, $ordreChapitres)) continue;
         $grouped[$theme][] = $t;
     }
     // Trier chaque groupe par NOM DE FAMILLE (dernier mot du nom), puis prénom
@@ -122,8 +127,14 @@ function groupByTheme($textes) {
         });
     }
     unset($group);
-    ksort($grouped);
-    return $grouped;
+    // Appliquer l'ordre voulu des chapitres
+    $ordered = [];
+    foreach ($ordreChapitres as $key) {
+        if (isset($grouped[$key])) {
+            $ordered[$key] = $grouped[$key];
+        }
+    }
+    return $ordered;
 }
 
 function getManuscritPreview() {
@@ -161,7 +172,7 @@ function generateManuscritWord() {
     $rtf = generateRTF($grouped);
 
     header('Content-Type: application/rtf');
-    header('Content-Disposition: attachment; filename="Manuscrit_Ames_Numeriques_CP2i_4e_Edition.rtf"');
+    header('Content-Disposition: attachment; filename="Manuscrit_Les_Mots_du_Silence_CP2i_4e_Edition.rtf"');
     header('Content-Length: ' . strlen($rtf));
     header('Cache-Control: no-cache');
     echo $rtf;
