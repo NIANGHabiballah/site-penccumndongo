@@ -33,12 +33,14 @@ if ($method === 'GET') {
 
 function getMembreJury4eEdition() {
     $db = getDB();
-    // Les correcteurs de l'édition 4 constituent le jury
+    // Les correcteurs de l'édition 4 : comptes avec rôle correcteur
+    // ayant des affectations liées à des participants de l'édition 4
     $stmt = $db->prepare("
         SELECT DISTINCT u.nom, u.prenom
         FROM cp2i_users u
-        JOIN cp2i_affectations a ON a.correcteur_id = u.id
-        JOIN cp2i_textes t ON t.id = a.texte_id
+        JOIN cp2i_affectations a ON a.corrector_id = u.id
+        JOIN cp2i_users p ON p.id = a.participant_id
+        JOIN cp2i_textes t ON t.user_id = p.id
         WHERE t.edition_id = 4
           AND u.role = 'correcteur'
         ORDER BY u.nom ASC, u.prenom ASC
