@@ -50,6 +50,7 @@ function getMembreJury4eEdition() {
 function getTextes4eEdition() {
     $db = getDB();
     $stmt = $db->prepare("
+        SELECT t.id, t.titre, t.contenu, t.langue, t.theme, t.statut,
                u.nom, u.prenom, u.ville
         FROM cp2i_textes t
         JOIN cp2i_users u ON t.user_id = u.id
