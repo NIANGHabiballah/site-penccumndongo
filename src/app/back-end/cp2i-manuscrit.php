@@ -39,6 +39,7 @@ function getTextes4eEdition() {
         FROM cp2i_textes t
         JOIN cp2i_users u ON t.user_id = u.id
         WHERE t.edition_id = 4
+          AND NOT (UPPER(TRIM(u.prenom)) = 'USER' AND UPPER(TRIM(u.nom)) = 'TEST')
         ORDER BY t.theme ASC, u.nom ASC, u.prenom ASC
     ");
     $stmt->execute();
@@ -56,19 +57,56 @@ function getThemeLabel($theme) {
     return $themes[$theme] ?? ucfirst(str_replace('_', ' ', $theme));
 }
 
+/**
+ * Nom de famille = dernier mot du champ nom
+ * ex. "AHMED TIDIANY DIENG" -> "DIENG", "JUNIOR CISSOKHO" -> "CISSOKHO"
+ */
+function nomFamille($nom) {
+    $parts = preg_split('/\s+/', trim($nom));
+    return strtoupper(count($parts) ? end($parts) : '');
+}
+
+/**
+ * Affichage auteur : Prénom + prénoms composés en casse normale + NOM DE FAMILLE en majuscules
+ * ex. prenom="Serigne", nom="MOUSTAPHA MBENGUE"   -> "Serigne Moustapha MBENGUE"
+ *     prenom="Zakaria", nom="MALEME NDAO"          -> "Zakaria Maleme NDAO"
+ *     prenom="Emmanuel", nom="N. SADIO"            -> "Emmanuel N. SADIO"
+ *     prenom="Aïda", nom="DIOP"                    -> "Aïda DIOP"
+ */
+function formatAuteurRecueil($prenom, $nom) {
+    $tokens = preg_split('/\s+/', trim($nom));
+    if (empty($tokens) || $tokens === ['']) {
+        return trim($prenom);
+    }
+    $famille = strtoupper(array_pop($tokens)); // dernier mot = nom de famille
+    foreach ($tokens as &$t) {
+        // Prénoms composés : casse normale (MOUSTAPHA -> Moustapha, N. -> N.)
+        $t = mb_convert_case($t, MB_CASE_TITLE, 'UTF-8');
+    }
+    unset($t);
+    // Normaliser aussi le prénom principal (ex. "DIMITRI" -> "Dimitri")
+    $prenomNorm = mb_convert_case(trim($prenom), MB_CASE_TITLE, 'UTF-8');
+    $parts = array_filter(array_merge([$prenomNorm], $tokens, [$famille]));
+    return implode(' ', $parts);
+}
+
 function groupByTheme($textes) {
     $grouped = [];
     foreach ($textes as $t) {
         $theme = $t['theme'] ?: 'non_specifie';
         $grouped[$theme][] = $t;
     }
-    // Trier chaque groupe par NOM puis PRÉNOM
+    // Trier chaque groupe par NOM DE FAMILLE (dernier mot du nom), puis prénom
     foreach ($grouped as &$group) {
         usort($group, function($a, $b) {
-            $cmp = strcmp(strtolower($a['nom']), strtolower($b['nom']));
-            return $cmp !== 0 ? $cmp : strcmp(strtolower($a['prenom']), strtolower($b['prenom']));
+            $cmp = strcasecmp(nomFamille($a['nom']), nomFamille($b['nom']));
+            if ($cmp !== 0) return $cmp;
+            $cmp = strcasecmp($a['prenom'], $b['prenom']);
+            if ($cmp !== 0) return $cmp;
+            return strcasecmp($a['nom'], $b['nom']);
         });
     }
+    unset($group);
     ksort($grouped);
     return $grouped;
 }
@@ -85,7 +123,7 @@ function getManuscritPreview() {
             'theme'  => $theme,
             'label'  => getThemeLabel($theme),
             'count'  => count($items),
-            'auteurs'=> array_map(fn($t) => $t['prenom'] . ' ' . strtoupper($t['nom']), $items)
+            'auteurs'=> array_map(fn($t) => formatAuteurRecueil($t['prenom'], $t['nom']), $items)
         ];
         $totalTextes += count($items);
     }
@@ -218,7 +256,7 @@ function rtfPoemContent($contenu, $langue) {
 }
 
 function rtfAuthorLine($prenom, $nom, $ville = '') {
-    $author = strtoupper($nom) . ' ' . $prenom;
+    $author = formatAuteurRecueil($prenom, $nom);
     if ($ville) $author .= ', ' . $ville;
     return "{\\pard\\qr\\sb120\\sa240\\fs22\\i\\cf3 " . rtfEscape($author) . "\\i0\\par}\n";
 }
@@ -227,8 +265,9 @@ function generateRTF($grouped) {
     // En-tête RTF
     $rtf  = "{\\rtf1\\ansi\\ansicpg1252\\deff0\n";
     $rtf .= "{\\fonttbl{\\f0\\froman\\fcharset0 Times New Roman;}{\\f1\\fswiss\\fcharset0 Arial;}{\\f2\\fmodern\\fcharset0 Courier New;}}\n";
-    // Palette de couleurs : 1=bleu foncé (titres poèmes), 2=orange CP2i (titres thèmes), 3=gris (auteurs)
-    $rtf .= "{\\colortbl ;\\red0\\green51\\blue102;\\red255\\green127\\blue26;\\red102\\green102\\blue102;\\red0\\green0\\blue0;}\n";
+    // Palette de couleurs (charte Penccum Ndongo) :
+    //   1 = bleu #0081c1 (titres poèmes, sous-titre), 2 = orange #fe7a12 (titres thèmes, couverture), 3 = gris (auteurs)
+    $rtf .= "{\\colortbl ;\\red0\\green129\\blue193;\\red254\\green122\\blue18;\\red102\\green102\\blue102;\\red0\\green0\\blue0;}\n";
     $rtf .= "\\paperw11906\\paperh16838\\margl1800\\margr1800\\margt1440\\margb1440\n"; // A4, marges 3.2cm
     $rtf .= "\\widowctrl\\hyphauto\n";
 
@@ -267,68 +306,25 @@ function generateRTF($grouped) {
     $rtf .= "{\\pard\\qc\\sa120\\fs20\\b " . rtfEscape("Ganndàl Afrik Éditions") . "\\b0\\par}\n";
     $rtf .= rtfPageBreak();
 
-    // ─── CALCUL DES NUMÉROS DE PAGE (estimation par comptage de lignes) ────────
-    // Paramètres de mise en page A4 :
-    //   Hauteur utile = 16838 - 1440 - 1440 = 13958 twips ≈ 246 mm
-    //   fs24 (12pt) → interligne ~276 twips (1.15×240) + sa60 = ~336 twips/ligne
-    //   Titre poème (fs28 + sb360 + sa120) ≈ 760 twips
-    //   Séparateur ≈ 200 twips
-    //   Auteur (fs22 + sb120 + sa240) ≈ 580 twips
-    //   Marge de sécurité : on considère 36 lignes de contenu par page
-    $LINES_PER_PAGE = 36;
-    // Largeur utile en caractères pour estimer le retour à la ligne
-    // A4 utile = 8306 twips, fs24 (12pt) ≈ 120 twips/car → ~69 cars/ligne
-    $CHARS_PER_LINE = 69;
-
-    $pageMap = [];
-    // couverture=1, 4e couv=2, sommaire=3 → premier chapitre commence p.4
-    $currentPage = 4;
-    foreach ($grouped as $theme => $items) {
-        $pageMap['chapter_' . $theme] = $currentPage;
-        $currentPage++; // page de titre du chapitre = 1 page fixe
-        foreach ($items as $texte) {
-            $pageMap['texte_' . $texte['id']] = $currentPage;
-            // Compter les lignes réelles du poème (avec retour à la ligne automatique)
-            $rawLines = explode("\n", $texte['contenu']);
-            $totalLines = 0;
-            foreach ($rawLines as $line) {
-                $len = mb_strlen(rtrim($line), 'UTF-8');
-                // Chaque ligne occupe au moins 1 ligne, plus les retours auto
-                $totalLines += max(1, (int)ceil($len / $CHARS_PER_LINE));
-            }
-            // Overhead fixe par poème : titre + séparateur + auteur ≈ 5 lignes équivalentes
-            $totalLines += 5;
-            $pagesForPoem = (int)ceil($totalLines / $LINES_PER_PAGE);
-            $currentPage += max(1, $pagesForPoem);
-        }
-    }
-
-    // ─── SOMMAIRE ─────────────────────────────────────────────────────────────
+    // ─── SOMMAIRE (sans numéros de page : une estimation dériverait dès
+    //     qu'un texte bouge. L'ordre Auteur : Titre reste toujours juste.) ────
     $rtf .= "{\\pard\\qc\\sb480\\sa240\\fs36\\b\\cf1 " . rtfEscape("SOMMAIRE") . "\\b0\\par}\n";
-    $rtf .= "{\\pard\\qc\\sa360\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
-
-    // Largeur de page utile en twips : A4 (11906) - marges (1800*2) = 8306 twips
-    // Tab stop pour numéro de page : position 8000 twips (droite)
-    $tabStop = "{\\*\\pn}\\tqr\\tx8000";
+    $rtf .= "{\\pard\\qc\\sa360\\fs20\\cf3 " . str_repeat("\\_", 30) . "\\par}\n";
 
     $chapterNum = 0;
     foreach ($grouped as $theme => $items) {
         $chapterNum++;
         $themeLabel = getThemeLabel($theme);
-        $chapterPage = $pageMap['chapter_' . $theme];
         $chapterTitle = rtfEscape("Chapitre $chapterNum — " . strtoupper($themeLabel));
-        $chapterPageStr = rtfEscape((string)$chapterPage);
 
-        // Ligne de chapitre : CHAPITRE N — TITRE .......... page (tab droit)
-        $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs26\\b\\cf2\\tqr\\tx8000 $chapterTitle\\tab $chapterPageStr\\b0\\par}\n";
+        // Ligne de chapitre : CHAPITRE N — TITRE
+        $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs26\\b\\cf2 $chapterTitle\\b0\\par}\n";
 
         foreach ($items as $texte) {
-            $auteur  = rtfEscape(strtoupper($texte['nom']) . ' ' . $texte['prenom']);
-            $titre   = rtfEscape($texte['titre']);
-            $page    = rtfEscape((string)$pageMap['texte_' . $texte['id']]);
-            // Ligne texte : indent, AUTEUR : Titre .......... page
-            // Les pointillés sont simulés par un tab leader (\tldot) avant le tab stop
-            $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22\\tldot\\tqr\\tx8000 $auteur : $titre\\tab $page\\par}\n";
+            $auteur = rtfEscape(formatAuteurRecueil($texte['prenom'], $texte['nom']));
+            $titre  = rtfEscape($texte['titre']);
+            // Ligne texte : Prénom NOM : Titre
+            $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22 $auteur : $titre\\par}\n";
         }
     }
     $rtf .= rtfPageBreak();
@@ -345,7 +341,8 @@ function generateRTF($grouped) {
         $rtf .= "{\\pard\\qc\\sa480\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
         $rtf .= rtfPageBreak();
 
-        foreach ($items as $texte) {
+        $lastTexteKey = count($items) - 1;
+        foreach ($items as $idx => $texte) {
             // Titre du poème
             $rtf .= rtfPoemTitle($texte['titre'], $texte['langue']);
 
@@ -358,8 +355,12 @@ function generateRTF($grouped) {
             // Nom de l'auteur (aligné à droite, italique)
             $rtf .= rtfAuthorLine($texte['prenom'], $texte['nom'], $texte['ville'] ?? '');
 
-            // Saut de page après chaque poème
-            $rtf .= rtfPageBreak();
+            // Saut de page après chaque poème, sauf le tout dernier
+            // (sinon Word ajoute une page vide en fin de document)
+            $isVeryLast = ($theme === array_key_last($grouped) && $idx === $lastTexteKey);
+            if (!$isVeryLast) {
+                $rtf .= rtfPageBreak();
+            }
         }
     }
 
