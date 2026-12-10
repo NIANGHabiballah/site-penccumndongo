@@ -31,8 +31,23 @@ if ($method === 'GET') {
     }
 }
 
-function getTextes4eEdition() {
+function getMembreJury4eEdition() {
     $db = getDB();
+    // Les correcteurs de l'édition 4 constituent le jury
+    $stmt = $db->prepare("
+        SELECT DISTINCT u.nom, u.prenom
+        FROM cp2i_users u
+        JOIN cp2i_affectations a ON a.correcteur_id = u.id
+        JOIN cp2i_textes t ON t.id = a.texte_id
+        WHERE t.edition_id = 4
+          AND u.role = 'correcteur'
+        ORDER BY u.nom ASC, u.prenom ASC
+    ");
+    $stmt->execute();
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function getTextes4eEdition() {
     $stmt = $db->prepare("
         SELECT t.id, t.titre, t.contenu, t.langue, t.theme, t.statut,
                u.nom, u.prenom, u.ville
@@ -306,7 +321,47 @@ function generateRTF($grouped) {
     $rtf .= "{\\pard\\qc\\sa120\\fs20\\b " . rtfEscape("Ganndàl Afrik Éditions") . "\\b0\\par}\n";
     $rtf .= rtfPageBreak();
 
-    // ─── SOMMAIRE (sans numéros de page : une estimation dériverait dès
+    // ─── PAGE DE DÉDICACE ET REMERCIEMENTS (page 3) ──────────────────────────
+    $jury = getMembreJury4eEdition();
+
+    $rtf .= "{\\pard\\qc\\sb720\\sa240\\fs36\\b\\cf2 " . rtfEscape("REMERCIEMENTS") . "\\b0\\par}\n";
+    $rtf .= "{\\pard\\qc\\sa360\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
+
+    $intro = "Penccum Ndongo et l'ensemble de l'équipe du Concours de Poésie Inédit & Innovant (CP2i) adressent leurs sincères remerciements et leur profonde gratitude à toutes celles et tous ceux qui ont contribué, de près ou de loin, à la réalisation de ce recueil.";
+    $rtf .= "{\\pard\\qj\\sb120\\sa240\\fs24 " . rtfEscape($intro) . "\\par}\n";
+
+    // — Membres du jury —
+    if (!empty($jury)) {
+        $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs24\\b " . rtfEscape("Membres du jury") . "\\b0\\par}\n";
+        foreach ($jury as $membre) {
+            $nom = formatAuteurRecueil($membre['prenom'], $membre['nom']);
+            $rtf .= "{\\pard\\ql\\li360\\sa30\\fs24 " . rtfEscape($nom) . "\\par}\n";
+        }
+    }
+
+    // — Sponsors —
+    $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs24\\b " . rtfEscape("Nos sponsors") . "\\b0\\par}\n";
+    $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\i0\\par}\n";
+
+    // — Parrains et marraines —
+    $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs24\\b " . rtfEscape("Parrains & marraines") . "\\b0\\par}\n";
+    $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\i0\\par}\n";
+
+    // — Partenaires —
+    $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs24\\b " . rtfEscape("Partenaires") . "\\b0\\par}\n";
+    $rtf .= "{\\pard\\ql\\li360\\sa30\\fs24 " . rtfEscape("Ganndàl Afrik Éditions") . "\\par}\n";
+    $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22\\i\\cf3 " . rtfEscape("— Autres partenaires à renseigner —") . "\\i0\\par}\n";
+
+    // — Autres soutiens —
+    $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs24\\b " . rtfEscape("Soutiens") . "\\b0\\par}\n";
+    $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\i0\\par}\n";
+
+    // — Mot de clôture —
+    $closing = "À tous les poètes participants, pour leur courage d'avoir mis leurs mots en lumière. Ce recueil est le vôtre.";
+    $rtf .= "{\\pard\\qc\\sb360\\sa120\\fs22\\i " . rtfEscape($closing) . "\\i0\\par}\n";
+    $rtf .= "{\\pard\\qc\\sa120\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
+    $rtf .= "{\\pard\\qc\\sa120\\fs20\\b " . rtfEscape("L'équipe Penccum Ndongo") . "\\b0\\par}\n";
+    $rtf .= rtfPageBreak();
     //     qu'un texte bouge. L'ordre Auteur : Titre reste toujours juste.) ────
     $rtf .= "{\\pard\\qc\\sb480\\sa240\\fs36\\b\\cf1 " . rtfEscape("SOMMAIRE") . "\\b0\\par}\n";
     $rtf .= "{\\pard\\qc\\sa360\\fs20\\cf3 " . str_repeat("\\_", 30) . "\\par}\n";
