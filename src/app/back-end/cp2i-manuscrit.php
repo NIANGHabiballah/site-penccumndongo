@@ -132,7 +132,7 @@ function getManuscritPreview() {
         'success'      => true,
         'total_textes' => $totalTextes,
         'themes'       => $summary,
-        'titre_recueil'=> 'ÂMES NUMÉRIQUES',
+        'titre_recueil'=> 'LES MOTS DU SILENCE',
         'sous_titre'   => 'Quand la plume défie l\'algorithme',
         'edition'      => '4e Édition CP2i — 2026'
     ]);
@@ -272,7 +272,7 @@ function generateRTF($grouped) {
     $rtf .= "\\widowctrl\\hyphauto\n";
 
     // ─── PAGE DE COUVERTURE ───────────────────────────────────────────────────
-    $rtf .= "{\\pard\\qc\\sb2880\\sa120\\fs72\\b\\cf2 " . rtfEscape("ÂMES NUMÉRIQUES") . "\\b0\\par}\n";
+    $rtf .= "{\\pard\\qc\\sb2880\\sa120\\fs72\\b\\cf2 " . rtfEscape("LES MOTS DU SILENCE") . "\\b0\\par}\n";
     $rtf .= "{\\pard\\qc\\sa120\\fs28\\i\\cf1 " . rtfEscape("Quand la plume défie l'algorithme") . "\\i0\\par}\n";
     $rtf .= "{\\pard\\qc\\sa480\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
     $rtf .= "{\\pard\\qc\\sa120\\fs24 " . rtfEscape("Recueil de Poèmes") . "\\par}\n";
@@ -286,7 +286,7 @@ function generateRTF($grouped) {
     $rtf .= rtfPageBreak();
 
     // ─── QUATRIÈME DE COUVERTURE (page 2) ────────────────────────────────────
-    $rtf .= "{\\pard\\qc\\sb480\\sa240\\fs36\\b\\cf2 " . rtfEscape("ÂMES NUMÉRIQUES") . "\\b0\\par}\n";
+    $rtf .= "{\\pard\\qc\\sb480\\sa240\\fs36\\b\\cf2 " . rtfEscape("LES MOTS DU SILENCE") . "\\b0\\par}\n";
     $rtf .= "{\\pard\\qc\\sa360\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
 
     $q4 = [
@@ -294,7 +294,7 @@ function generateRTF($grouped) {
         "Né de la quatrième édition du Concours de Poésie Inédit & Innovant (CP2i), initié par Penccum Ndongo, ce recueil rassemble des textes écrits par de jeunes auteur·e·s venu·e·s de divers horizons du continent africain et d'ailleurs. Tous réunis par un même désir : dire le monde, le questionner et, surtout, l'habiter par la poésie.",
         "Face à l'intelligence artificielle qui redessine nos horizons, ces poètes posent la question essentielle : la poésie a-t-elle encore une âme ? Leurs réponses, plurielles, intimes et universelles, résonnent comme autant de cris du cœur.",
         "Cette œuvre a vu le jour grâce à l'engagement de Ganndàl Afrik Éditions, partenaire du concours, qui a fait le pari de donner matière et écho à ces voix émergentes.",
-        "À la croisée des vers et des algorithmes, Âmes Numériques est une invitation à lire autrement, à ressentir intensément, à réfléchir ensemble.",
+        "À la croisée des vers et des algorithmes, Les Mots du Silence est une invitation à lire autrement, à ressentir intensément, à réfléchir ensemble.",
     ];
     foreach ($q4 as $para) {
         $rtf .= "{\\pard\\qj\\sb120\\sa180\\fs22 " . rtfEscape($para) . "\\par}\n";
