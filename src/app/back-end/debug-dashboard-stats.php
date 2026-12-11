@@ -2,11 +2,16 @@
 require_once 'config.php';
 setCorsHeaders();
 
-// Script de diagnostic — accessible uniquement par un admin connecté
+// Script de diagnostic — injection manuelle du token pour accès navigateur direct
+// Le token peut être passé via ?token=xxx en GET (uniquement pour debug)
+if (!empty($_GET['token'])) {
+    $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $_GET['token'];
+}
+
 $user = verifyToken();
 if (!$user || $user['role'] !== 'admin') {
     http_response_code(403);
-    echo json_encode(['error' => 'Accès refusé']);
+    echo json_encode(['error' => 'Accès refusé — passez votre token via ?token=VOTRE_TOKEN']);
     exit;
 }
 
