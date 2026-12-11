@@ -558,7 +558,9 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     this.classementData = [];
     this.affectations = [];
     this.participantsWithDetailedNotes = [];
-    this.stats = {};
+    // Ne pas remettre stats à {} — garder les anciennes valeurs pendant le rechargement
+    // pour éviter le flash "0" à l'écran
+    this.stats.correcteurs_stats = null;
     this.applyEditionSchedule(edition);
     this.loadSettingsForEdition(edition.numero);
     this.loadData();
@@ -577,7 +579,8 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     const token = ++this._loadToken; // invalide toutes les réponses des appels précédents
     console.log('[Admin][loadData] Début — édition:', edNum, '| id:', this.editionActive?.id, '| token:', token);
     console.time(`[Admin][loadData] durée édition ${edNum}`);
-    // Réinitialiser correcteurs_stats pour forcer le rechargement depuis le backend
+    // Réinitialiser uniquement les stats d'affectation, pas les compteurs de textes/participants
+    // (évite le flash "0" pendant le rechargement)
     this.stats.correcteurs_stats = null;
     this.stats.total_affectations = null;
     this.stats.affectations_terminees = null;
