@@ -98,22 +98,18 @@ function getStats($user, $edition_id = null) {
         $stmt->execute($edition_params);
         $stats_langues = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
-        // Comptes utilisateurs filtrés par édition (par date d'inscription)
-        $edition_dates = [
-            3 => ['debut' => '2025-11-03 00:00:00', 'fin' => '2025-11-23 23:59:59'],
-            4 => ['debut' => '2026-11-02 00:00:00', 'fin' => '2026-11-25 23:59:59']
-        ];
-        if ($edition_id && isset($edition_dates[$edition_id])) {
-            $debut = $edition_dates[$edition_id]['debut'];
-            $fin   = $edition_dates[$edition_id]['fin'];
+        // Comptes utilisateurs filtrés par édition via les textes soumis (fiable peu importe la date d'inscription)
+        if ($edition_id) {
             $stmt = $db->prepare("
-                SELECT 
-                    COUNT(DISTINCT CASE WHEN u.role = 'participant' AND u.created_at >= '$debut' AND u.created_at <= '$fin' THEN u.id END) as total_participants,
-                    COUNT(DISTINCT CASE WHEN u.role = 'correcteur' THEN u.id END) as total_correcteurs,
-                    COUNT(DISTINCT CASE WHEN u.role = 'admin' THEN u.id END) as total_admins
+                SELECT
+                    COUNT(DISTINCT CASE WHEN u.role = 'participant' THEN u.id END) as total_participants,
+                    (SELECT COUNT(*) FROM cp2i_users WHERE role = 'correcteur') as total_correcteurs,
+                    (SELECT COUNT(*) FROM cp2i_users WHERE role = 'admin') as total_admins
                 FROM cp2i_users u
+                JOIN cp2i_textes t ON t.user_id = u.id
+                WHERE t.edition_id = ?
             ");
-            $stmt->execute();
+            $stmt->execute([$edition_id]);
         } else {
             $stmt = $db->prepare("
                 SELECT 
