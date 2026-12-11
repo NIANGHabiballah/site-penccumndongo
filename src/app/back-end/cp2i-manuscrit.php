@@ -35,14 +35,19 @@ if ($method === 'GET') {
 // ─── MENTIONS OFFICIELLES (à reproduire EXACTEMENT, ne pas reformuler) ──────────
 // ISBN : lu sur le code-barres fourni (9782494714489).
 // Dépôt légal : le texte exact n'a pas encore été fourni. Remplacer UNIQUEMENT la
-// valeur ci-dessous par le texte exact du document officiel. Utilisé sur la page
-// de copyright et au colophon.
+// valeur ci-dessous par le texte exact du document officiel.
 define('CP2I_ISBN_LIGNE',        'ISBN : 978-2-494714-48-9');
 define('CP2I_DEPOT_LEGAL_LIGNE', 'Dépôt légal : [texte exact à renseigner]');
 
+// Jury de la 4e édition, tel que validé par l'équipe.
+define('CP2I_JURY_4E', 'Serigne Oumar NIANE, Babacar SALL, El Hadji Malick SALL, Alboury LOUM, Sada KANE, Thierno DIOP, Moustapha GAYE, Oumar SECK, Madiop DIOP, Idy Ousmane SARR, Aliou NIANG, Maodo SIBY, Fatimata NIANG, Aboul Aziz NDIAYE, Serigne Oumar NIANG et Ousmane GAYE');
+
+define('CP2I_PARTENAIRES_4E', 'Mourchid Services, Comm Niit, Ganndàl Afrik Éditions, Capture Vision, Télé Niandane TV, Home School, Al Mourchid Élégance, Évidence TV, le Centre Culturel Le Château, le Musée des Civilisations noires, l\'École Nationale des Arts et Métiers de la Culture, l\'Établissement Meissa & Frères et la Maison de l\'Île de Saint-Louis');
+
+define('CP2I_VERS_TITRE', "Les plus grands cris sont parfois ceux qu'on n'a jamais prononcés.");
+
 function getMembreJury4eEdition() {
     $db = getDB();
-    // Les correcteurs de l'édition 4 : via cp2i_affectations(texte_id, corrector_id)
     $stmt = $db->prepare("
         SELECT DISTINCT u.nom, u.prenom
         FROM cp2i_users u
@@ -85,8 +90,6 @@ function getThemeLabel($theme) {
 /**
  * Nom de famille (clé de tri) = dernier mot du champ nom,
  * en ignorant un surnom final entre parenthèses.
- * ex. "AHMED TIDIANY DIENG" -> "DIENG", "JUNIOR CISSOKHO" -> "CISSOKHO",
- *     "Diouf (EHD)" -> "DIOUF" (l'affichage, lui, ne change pas)
  */
 function nomFamille($nom) {
     $parts = preg_split('/\s+/', trim($nom));
@@ -98,10 +101,6 @@ function nomFamille($nom) {
 
 /**
  * Affichage auteur : Prénom + prénoms composés en casse normale + NOM DE FAMILLE en majuscules
- * ex. prenom="Serigne", nom="MOUSTAPHA MBENGUE"   -> "Serigne Moustapha MBENGUE"
- *     prenom="Zakaria", nom="MALEME NDAO"          -> "Zakaria Maleme NDAO"
- *     prenom="Emmanuel", nom="N. SADIO"            -> "Emmanuel N. SADIO"
- *     prenom="Aïda", nom="DIOP"                    -> "Aïda DIOP"
  */
 function formatAuteurRecueil($prenom, $nom) {
     $tokens = preg_split('/\s+/', trim($nom));
@@ -119,9 +118,7 @@ function formatAuteurRecueil($prenom, $nom) {
 }
 
 function groupByTheme($textes) {
-    // Ordre des chapitres voulu (emprise_ecrans exclu car vide en édition 4)
     $ordreChapitres = ['flicage_couple', 'mots_silence', 'pression_sociale', 'taaru_senegal'];
-
     $grouped = [];
     foreach ($textes as $t) {
         $theme = $t['theme'] ?: 'non_specifie';
@@ -151,7 +148,6 @@ function getManuscritPreview() {
     header('Content-Type: application/json');
     $textes = getTextes4eEdition();
     $grouped = groupByTheme($textes);
-
     $summary = [];
     $totalTextes = 0;
     foreach ($grouped as $theme => $items) {
@@ -163,13 +159,12 @@ function getManuscritPreview() {
         ];
         $totalTextes += count($items);
     }
-
     echo json_encode([
         'success'      => true,
         'total_textes' => $totalTextes,
         'themes'       => $summary,
         'titre_recueil'=> 'LES MOTS DU SILENCE',
-        'sous_titre'   => 'Quand la plume défie l\'algorithme',
+        'sous_titre'   => 'Les plus grands cris sont parfois ceux qu\'on n\'a jamais prononcés.',
         'edition'      => '4e Édition CP2i — 2026'
     ]);
 }
@@ -177,9 +172,7 @@ function getManuscritPreview() {
 function generateManuscritWord() {
     $textes = getTextes4eEdition();
     $grouped = groupByTheme($textes);
-
     $rtf = generateRTF($grouped);
-
     header('Content-Type: application/rtf');
     header('Content-Disposition: attachment; filename="Manuscrit_Les_Mots_du_Silence_CP2i_4e_Edition.rtf"');
     header('Content-Length: ' . strlen($rtf));
@@ -192,7 +185,6 @@ function rtfEscape($text) {
     $text = str_replace('\\', '\\\\', $text);
     $text = str_replace('{', '\\{', $text);
     $text = str_replace('}', '\\}', $text);
-
     $chars = [
         'à'=>'\\\'e0','â'=>'\\\'e2','ä'=>'\\\'e4',
         'é'=>'\\\'e9','è'=>'\\\'e8','ê'=>'\\\'ea','ë'=>'\\\'eb',
@@ -217,7 +209,6 @@ function rtfEscape($text) {
         '·'=>'\\\'b7',
         '•'=>'\\\'95',
     ];
-
     $result = '';
     $len = mb_strlen($text, 'UTF-8');
     for ($i = 0; $i < $len; $i++) {
@@ -283,7 +274,6 @@ function rtfTocLine($texte) {
 
 function rtfHeaderFooter($chapitre, $avecEnTete = true) {
     if ($avecEnTete) {
-        // Même en-tête sur toutes les pages : "Chapitre N : titre du chapitre"
         $h  = "{\\headerl\\pard\\plain\\f0\\qc\\i\\fs22\\cf3 " . rtfEscape($chapitre) . "\\par}";
         $h .= "{\\headerr\\pard\\plain\\f0\\qc\\i\\fs22\\cf3 " . rtfEscape($chapitre) . "\\par}";
     } else {
@@ -360,7 +350,8 @@ function generateRTF($grouped) {
 
     // ─── PAGE DE COUVERTURE ───────────────────────────────────────────────────
     $rtf .= "{\\pard\\qc\\sb2880\\sa120\\fs72\\b\\cf2 " . rtfEscape("LES MOTS DU SILENCE") . "\\b0\\par}\n";
-    $rtf .= "{\\pard\\qc\\sa120\\fs28\\i\\cf1 " . rtfEscape("Quand la plume défie l'algorithme") . "\\i0\\par}\n";
+    $rtf .= "{\\pard\\qc\\sa120\\fs28\\i\\cf1 " . rtfEscape("« " . CP2I_VERS_TITRE . " »") . "\\i0\\par}\n";
+    $rtf .= "{\\pard\\qc\\sa240\\fs20\\cf3 " . rtfEscape("Deguene NDAO, lauréate de la 4e édition du CP2i") . "\\par}\n";
     $rtf .= "{\\pard\\qc\\sa480\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
     $rtf .= "{\\pard\\qc\\sa120\\fs24 " . rtfEscape("Recueil de Poèmes") . "\\par}\n";
     $rtf .= "{\\pard\\qc\\sa120\\fs28\\b " . rtfEscape("QUATRIÈME ÉDITION CP2i — 2026") . "\\b0\\par}\n";
@@ -368,20 +359,19 @@ function generateRTF($grouped) {
     $rtf .= "{\\pard\\qc\\sa120\\fs22\\b " . rtfEscape("Penccum Ndongo") . "\\b0\\par}\n";
     $rtf .= "{\\pard\\qc\\sa120\\fs22\\cf3 " . rtfEscape("En partenariat avec") . "\\par}\n";
     $rtf .= "{\\pard\\qc\\sa120\\fs24\\b " . rtfEscape("Ganndàl Afrik Éditions") . "\\b0\\par}\n";
-    $rtf .= "{\\pard\\qc\\sa2880\\fs20\\cf3 " . rtfEscape("Thème central : L'humain face à l'intelligence artificielle :") . "\\par}\n";
-    $rtf .= "{\\pard\\qc\\sa120\\fs20\\i\\cf3 " . rtfEscape("la poésie a-t-elle encore une âme ?") . "\\i0\\par}\n";
     $rtf .= rtfPageBreak();
 
     // ─── QUATRIÈME DE COUVERTURE (page 2) ────────────────────────────────────
     $rtf .= "{\\pard\\qc\\sb480\\sa240\\fs36\\b\\cf2 " . rtfEscape("LES MOTS DU SILENCE") . "\\b0\\par}\n";
     $rtf .= "{\\pard\\qc\\sa360\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
 
+    $totalPoemes = 0;
+    foreach ($grouped as $items) { $totalPoemes += count($items); }
+
     $q4 = [
-        "C'est une traversée de voix, un carrefour d'émotions et de convictions, porté par des plumes jeunes, audacieuses et profondément engagées.",
-        "Né de la quatrième édition du Concours de Poésie Inédit & Innovant (CP2i), initié par Penccum Ndongo, ce recueil rassemble des textes écrits par de jeunes auteur·e·s venu·e·s de divers horizons du continent africain et d'ailleurs. Tous réunis par un même désir : dire le monde, le questionner et, surtout, l'habiter par la poésie.",
-        "Face à l'intelligence artificielle qui redessine nos horizons, ces poètes posent la question essentielle : la poésie a-t-elle encore une âme ? Leurs réponses, plurielles, intimes et universelles, résonnent comme autant de cris du cœur.",
-        "Cette œuvre a vu le jour grâce à l'engagement de Ganndàl Afrik Éditions, partenaire du concours, qui a fait le pari de donner matière et écho à ces voix émergentes.",
-        "À la croisée des vers et des algorithmes, Les Mots du Silence est une invitation à lire autrement, à ressentir intensément, à réfléchir ensemble.",
+        "Il y a des mots qu'on n'a jamais osé dire. Des mots gardés pour soi, par pudeur, par peur, ou parce que personne n'était là pour les entendre.",
+        "Ce recueil leur donne une voix. Il rassemble $totalPoemes poèmes inédits, écrits en français, en wolof, en anglais et en arabe, par de jeunes auteurs qui parlent d'amour et de contrôle, de silences et de pressions, de fierté d'appartenir à un pays.",
+        "À l'heure où l'intelligence artificielle peut produire des vers en une seconde, ces textes rappellent ce qu'elle ne sait pas faire : lire un silence.",
     ];
     foreach ($q4 as $para) {
         $rtf .= "{\\pard\\qj\\sb120\\sa180\\fs22 " . rtfEscape($para) . "\\par}\n";
@@ -393,58 +383,76 @@ function generateRTF($grouped) {
     $rtf .= "{\\pard\\qc\\sa120\\fs20\\b " . rtfEscape("Ganndàl Afrik Éditions") . "\\b0\\par}\n";
     $rtf .= "\\sect\n";
 
-    // ═══ SECTION 2 : REMERCIEMENTS, COPYRIGHT, AVANT-PROPOS, SOMMAIRE ═══════
+    // ═══ SECTION 2 : DÉDICACE, REMERCIEMENTS, COPYRIGHT, AVANT-PROPOS, FINALISTES, SOMMAIRE ═══
     $rtf .= "\\sectd\\sbkpage\n" . rtfHeaderFooter('', false);
 
-    // ─── PAGE DE REMERCIEMENTS ────────────────────────────────────────────────
-    $jury  = getMembreJury4eEdition();
+    // ─── PAGE DE DÉDICACE ─────────────────────────────────────────────────────
     $corps = "\\sl276\\slmult1\\fs32";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sb4320\\sa240\\sl276\\slmult1\\fs32\\i " . rtfEscape("À celles et ceux qui ont longtemps tu leurs mots,") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\sl276\\slmult1\\fs32\\i " . rtfEscape("et à la jeunesse qui ose enfin les écrire.") . "\\par}\n";
 
-    $rtf .= "{\\pard\\qc\\sb720\\sa240\\fs36\\b\\cf2 " . rtfEscape("REMERCIEMENTS") . "\\b0\\par}\n";
-    $rtf .= "{\\pard\\qc\\sa360\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
+    // ─── PAGE DE REMERCIEMENTS ────────────────────────────────────────────────
+    $rtf .= "{\\pard\\plain\\f0\\qc\\pagebb\\sb720\\sa240\\fs36\\b\\cf2 " . rtfEscape("REMERCIEMENTS") . "\\b0\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa360\\fs20\\cf3 " . str_repeat("\\_", 30) . "\\par}\n";
 
-    $intro = "Penccum Ndongo et l'ensemble de l'équipe du Concours de Poésie Inédit & Innovant (CP2i) adressent leurs sincères remerciements et leur profonde gratitude à toutes celles et tous ceux qui ont contribué, de près ou de loin, à la réalisation de ce recueil.";
-    $rtf .= "{\\pard\\plain\\f0\\qj\\sb120\\sa240$corps " . rtfEscape($intro) . "\\par}\n";
-
-    if (!empty($jury)) {
-        $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60$corps\\b " . rtfEscape("Membres du jury") . "\\par}\n";
-        foreach ($jury as $membre) {
-            $nom = formatAuteurRecueil($membre['prenom'], $membre['nom']);
-            $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps " . rtfEscape($nom) . "\\par}\n";
-        }
+    $remerciements = [
+        "Ce recueil est le fruit d'un travail collectif.",
+        "Nos remerciements vont d'abord aux poètes qui ont confié leurs textes au CP2i. Chaque poème est un acte de confiance, et sans eux ce livre n'existerait pas. Ils vont aux six finalistes, lauréats de cette 4e édition, ainsi qu'au public, qui a lu, voté et commenté lors de la phase « Voix du CP2i ».",
+        "Nous remercions les membres du jury de cette édition pour leur lecture attentive et leur engagement : " . CP2I_JURY_4E . ".",
+        "Nous remercions enfin nos partenaires, dont le soutien a rendu cette édition possible : " . CP2I_PARTENAIRES_4E . ".",
+        "Merci à toutes celles et tous ceux qui, de près ou de loin, ont cru à ce projet.",
+    ];
+    foreach ($remerciements as $para) {
+        $rtf .= "{\\pard\\plain\\f0\\qj\\sb120\\sa200$corps " . rtfEscape($para) . "\\par}\n";
     }
-
-    $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60$corps\\b " . rtfEscape("Nos sponsors") . "\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\par}\n";
-
-    $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60$corps\\b " . rtfEscape("Parrains & marraines") . "\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\par}\n";
-
-    $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60$corps\\b " . rtfEscape("Partenaires") . "\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps " . rtfEscape("Ganndàl Afrik Éditions") . "\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps\\i\\cf3 " . rtfEscape("— Autres partenaires à renseigner —") . "\\par}\n";
-
-    $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60$corps\\b " . rtfEscape("Soutiens") . "\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\par}\n";
-
-    $closing = "À tous les poètes participants, pour leur courage d'avoir mis leurs mots en lumière. Ce recueil est le vôtre.";
-    $rtf .= "{\\pard\\plain\\f0\\qc\\sb360\\sa120$corps\\i " . rtfEscape($closing) . "\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\qc\\sa120\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\qc\\sa120$corps\\b " . rtfEscape("L'équipe Penccum Ndongo") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qr\\sb240\\sa120$corps\\b " . rtfEscape("L'équipe Penccum Ndongo") . "\\par}\n";
 
     // ─── PAGE DE TITRE OFFICIELLE + COPYRIGHT ─────────────────────────────────
     $rtf .= "{\\pard\\plain\\f0\\qc\\pagebb\\sb1440\\sa120\\fs72\\b\\cf2 " . rtfEscape("LES MOTS DU SILENCE") . "\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs28\\i\\cf1 " . rtfEscape("Quand la plume défie l'algorithme") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs28\\i\\cf1 " . rtfEscape("« " . CP2I_VERS_TITRE . " »") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs22\\cf3 " . rtfEscape("Deguene NDAO, lauréate de la 4e édition du CP2i") . "\\par}\n";
     $rtf .= "{\\pard\\plain\\f0\\qc\\sa480\\fs24 " . rtfEscape("Recueil de poèmes — 4e Édition CP2i — 2026") . "\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\qc\\sb960\\sa120\\fs24 " . rtfEscape("© Penccum Ndongo / Ganndàl Afrik Éditions 2026 — Tous droits réservés") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sb720\\sa120\\fs22\\i " . rtfEscape("Déjà paru chez Ganndàl Afrik Éditions : Vers croisés, recueil de la 2e édition du CP2i.") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sb480\\sa120\\fs24 " . rtfEscape("© Penccum Ndongo / Ganndàl Afrik Éditions 2026 — Tous droits réservés") . "\\par}\n";
     $rtf .= "{\\pard\\plain\\f0\\qc\\sa120\\fs24 " . rtfEscape(CP2I_ISBN_LIGNE) . "\\par}\n";
     $rtf .= "{\\pard\\plain\\f0\\qc\\sa120\\fs24 " . rtfEscape(CP2I_DEPOT_LEGAL_LIGNE) . "\\par}\n";
     $rtf .= "{\\pard\\plain\\f0\\qc\\sa120\\fs24 " . rtfEscape("Imprimeur : — À renseigner —") . "\\par}\n";
 
-    // ─── AVANT-PROPOS (placeholder) ───────────────────────────────────────────
+    // ─── AVANT-PROPOS ─────────────────────────────────────────────────────────
     $rtf .= "{\\pard\\plain\\f0\\qc\\pagebb\\sb480\\sa240\\fs36\\b\\cf2 " . rtfEscape("AVANT-PROPOS") . "\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
-    $rtf .= "{\\pard\\plain\\f0\\qc\\sb240$corps\\i\\cf3 " . rtfEscape("— À renseigner par l'équipe Penccum Ndongo —") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs20\\cf3 " . str_repeat("\\_", 30) . "\\par}\n";
+
+    $avantPropos = [
+        "Il y a des silences qui protègent, et d'autres qui étouffent. Ce recueil est né d'un constat simple : beaucoup de jeunes ont des choses à dire et peu d'endroits pour le faire.",
+        "Le Concours de Poésie Inédit & Innovant (CP2i) a voulu être cet endroit. Pour sa 4e édition, il a invité les participants à écrire sur des sujets qui touchent leur quotidien : l'amour et ses emprises, le poids des regards, la pression sociale, la beauté d'un pays qu'on porte en soi. Les textes ont été rédigés en français, en wolof, en anglais et en arabe. Chaque langue a apporté sa musique, et le recueil les garde toutes.",
+        "Après une sélection exigeante, un jury a délibéré et six finalistes, lauréats de cette 4e édition, ont été désignés (leurs noms figurent après cet avant-propos). Mais ce livre n'est pas un palmarès. Les textes sont réunis par thème, puis classés par ordre alphabétique des noms d'auteurs, sans tenir compte des notes ni du classement du concours, pour que chaque voix soit lue pour elle-même.",
+        "Il prolonge Vers croisés, publié par Ganndàl Afrik Éditions à l'occasion de la 2e édition du CP2i, et constitue ainsi le deuxième recueil de l'aventure.",
+        "Une autre question s'est imposée à nous et elle éclaire cette édition : l'humain face à l'intelligence artificielle, la poésie a-t-elle encore une âme ? Ce recueil y répond à sa manière, par des textes écrits par des humains.",
+        "Bonne lecture.",
+    ];
+    foreach ($avantPropos as $para) {
+        $rtf .= "{\\pard\\plain\\f0\\qj\\sb60\\sa180\\sl276\\slmult1\\fs28 " . rtfEscape($para) . "\\par}\n";
+    }
+    $rtf .= "{\\pard\\plain\\f0\\qr\\sb240\\sa120\\fs28\\b " . rtfEscape("Le comité de coordination du CP2i") . "\\par}\n";
+
+    // ─── LES SIX FINALISTES ───────────────────────────────────────────────────
+    $rtf .= "{\\pard\\plain\\f0\\qc\\pagebb\\sb480\\sa120\\fs32\\b\\cf2 " . rtfEscape("LES SIX FINALISTES, LAURÉATS DE LA 4e ÉDITION") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa300\\fs20\\cf3 " . str_repeat("\\_", 30) . "\\par}\n";
+
+    $finalistes = [
+        ['Deguene NDAO',                  'Mbour (Thiès)',          "les mots du silence ( l'écho des âmes oubliées)", 'mots_silence',    'français'],
+        ['Cheikh Ahmed Tidiany DIENG',     'Parcelles Assainies (Dakar)', 'Étouffement',                             'flicage_couple',   'français'],
+        ['Serigne Moustapha MBENGUE',      'Guinguinéo (Kaolack)',   "Le silence n'est pas muet",                    'mots_silence',    'français'],
+        ['Elhadji DIOUF (EHD)',            'Mbour (Thiès)',          'Yàqute Askan wi, Fitna ak àndandoo',           'pression_sociale','wolof'],
+        ['Aïda DIOP',                      'Niandane (Podor)',       'Under surveillance, love loses its face',      'flicage_couple',   'anglais'],
+        ['Marème GUEYE',                   'Yeumbeul',               'ذوقة الطفولة',                                 'mots_silence',    'arabe'],
+    ];
+
+    foreach ($finalistes as $f) {
+        $rtf .= "{\\pard\\plain\\f0\\ql\\keepn\\sb200\\sa20\\fs30\\b " . rtfEscape($f[0]) . "\\b0 " . rtfEscape(', ' . $f[1]) . "\\par}\n";
+        $rtf .= "{\\pard\\plain\\f0\\ql\\keepn\\li360\\sa20\\fs26\\i " . (rtfIsArabic($f[2]) ? rtfRunText($f[2], 26) : rtfEscape('« ' . $f[2] . ' »')) . "\\i0\\par}\n";
+        $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa80\\fs24\\cf3 " . rtfEscape('Thème : ' . getThemeLabel($f[3]) . ' · Langue : ' . $f[4]) . "\\par}\n";
+    }
 
     // ─── SOMMAIRE ─────────────────────────────────────────────────────────────
     $rtf .= "{\\pard\\plain\\f0\\qc\\pagebb\\sb480\\sa240\\fs36\\b\\cf1 " . rtfEscape("SOMMAIRE") . "\\par}\n";
@@ -472,6 +480,18 @@ function generateRTF($grouped) {
         $rtf .= "{\\pard\\plain\\f0\\qc\\sb1440\\sa120\\fs28\\cf3 " . rtfEscape("Chapitre $chapterNum") . "\\par}\n";
         $rtf .= "{\\pard\\plain\\f0\\qc\\sb120\\sa240\\fs40\\b\\cf2 " . rtfEscape(mb_strtoupper($themeLabel, 'UTF-8')) . "\\par}\n";
         $rtf .= "{\\pard\\plain\\f0\\qc\\sa480\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
+
+        // Vers d'ouverture du chapitre
+        $ouvertures = [
+            'flicage_couple'   => ["L'amour tient mieux debout lorsqu'on lui laisse un peu d'air et de soleil.",        "Cheikh Ahmed Tidiany DIENG, participant à la 4e édition du CP2i"],
+            'mots_silence'     => ["On m'a appris que le silence était muet. Quelle étrange manière de ne pas écouter !", "Serigne Moustapha MBENGUE, finaliste de la 4e édition du CP2i"],
+            'pression_sociale' => ["Mais pourquoi vivre dans le regard des gens ?",                                       "Coumba DIOP, participante à la 4e édition du CP2i"],
+            'taaru_senegal'    => ["Une terre, mille visages, un seul cœur.",                                             "Issa Mansour DIOP, participant à la 4e édition du CP2i"],
+        ];
+        if (isset($ouvertures[$theme])) {
+            $rtf .= "{\\pard\\plain\\f0\\qc\\sb600\\sa120\\sl276\\slmult1\\fs32\\i " . rtfEscape("« " . $ouvertures[$theme][0] . " »") . "\\par}\n";
+            $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs22\\cf3 " . rtfEscape($ouvertures[$theme][1]) . "\\par}\n";
+        }
 
         foreach ($items as $texte) {
             $rtf .= rtfPoemTitle($texte['titre'], $texte['langue'], $texte['id']);
