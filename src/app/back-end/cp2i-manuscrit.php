@@ -15,6 +15,13 @@ header("Access-Control-Allow-Methods: GET, OPTIONS");
 header("Access-Control-Allow-Credentials: true");
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit(); }
 
+// ─── MENTIONS OFFICIELLES ────────────────────────────────────────────────────
+define('CP2I_ISBN_LIGNE',        'ISBN : 978-2-494714-48-9');
+define('CP2I_DEPOT_LEGAL_LIGNE', 'Dépôt légal : [texte exact à renseigner]');
+define('CP2I_JURY_4E', 'Serigne Oumar NIANE, Babacar SALL, El Hadji Malick SALL, Alboury LOUM, Sada KANE, Thierno DIOP, Moustapha GAYE, Oumar SECK, Madiop DIOP, Idy Ousmane SARR, Aliou NIANG, Maodo SIBY, Fatimata NIANG, Aboul Aziz NDIAYE, Serigne Oumar NIANG et Ousmane GAYE');
+define('CP2I_PARTENAIRES_4E', 'Mourchid Services, Comm Niit, Ganndàl Afrik Éditions, Capture Vision, Télé Niandane TV, Home School, Al Mourchid Élégance, Évidence TV, le Centre Culturel Le Château, le Musée des Civilisations noires, l\'École Nationale des Arts et Métiers de la Culture, l\'Établissement Meissa & Frères et la Maison de l\'Île de Saint-Louis');
+define('CP2I_VERS_TITRE', "Les plus grands cris sont parfois ceux qu'on n'a jamais prononcés.");
+
 $method = $_SERVER['REQUEST_METHOD'];
 
 if ($method === 'GET') {
@@ -31,20 +38,6 @@ if ($method === 'GET') {
         generateManuscritWord();
     }
 }
-
-// ─── MENTIONS OFFICIELLES (à reproduire EXACTEMENT, ne pas reformuler) ──────────
-// ISBN : lu sur le code-barres fourni (9782494714489).
-// Dépôt légal : le texte exact n'a pas encore été fourni. Remplacer UNIQUEMENT la
-// valeur ci-dessous par le texte exact du document officiel.
-define('CP2I_ISBN_LIGNE',        'ISBN : 978-2-494714-48-9');
-define('CP2I_DEPOT_LEGAL_LIGNE', 'Dépôt légal : [texte exact à renseigner]');
-
-// Jury de la 4e édition, tel que validé par l'équipe.
-define('CP2I_JURY_4E', 'Serigne Oumar NIANE, Babacar SALL, El Hadji Malick SALL, Alboury LOUM, Sada KANE, Thierno DIOP, Moustapha GAYE, Oumar SECK, Madiop DIOP, Idy Ousmane SARR, Aliou NIANG, Maodo SIBY, Fatimata NIANG, Aboul Aziz NDIAYE, Serigne Oumar NIANG et Ousmane GAYE');
-
-define('CP2I_PARTENAIRES_4E', 'Mourchid Services, Comm Niit, Ganndàl Afrik Éditions, Capture Vision, Télé Niandane TV, Home School, Al Mourchid Élégance, Évidence TV, le Centre Culturel Le Château, le Musée des Civilisations noires, l\'École Nationale des Arts et Métiers de la Culture, l\'Établissement Meissa & Frères et la Maison de l\'Île de Saint-Louis');
-
-define('CP2I_VERS_TITRE', "Les plus grands cris sont parfois ceux qu'on n'a jamais prononcés.");
 
 function getMembreJury4eEdition() {
     $db = getDB();
