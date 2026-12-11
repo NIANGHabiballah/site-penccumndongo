@@ -1,4 +1,5 @@
 <?php
+
 require_once 'config.php';
 
 // CORS manuel (ne pas appeler setCorsHeaders qui force application/json)
@@ -30,6 +31,14 @@ if ($method === 'GET') {
         generateManuscritWord();
     }
 }
+
+// ─── MENTIONS OFFICIELLES (à reproduire EXACTEMENT, ne pas reformuler) ──────────
+// ISBN : lu sur le code-barres fourni (9782494714489).
+// Dépôt légal : le texte exact n'a pas encore été fourni. Remplacer UNIQUEMENT la
+// valeur ci-dessous par le texte exact du document officiel. Utilisé sur la page
+// de copyright et au colophon.
+define('CP2I_ISBN_LIGNE',        'ISBN : 978-2-494714-48-9');
+define('CP2I_DEPOT_LEGAL_LIGNE', 'Dépôt légal : [texte exact à renseigner]');
 
 function getMembreJury4eEdition() {
     $db = getDB();
@@ -74,11 +83,16 @@ function getThemeLabel($theme) {
 }
 
 /**
- * Nom de famille = dernier mot du champ nom
- * ex. "AHMED TIDIANY DIENG" -> "DIENG", "JUNIOR CISSOKHO" -> "CISSOKHO"
+ * Nom de famille (clé de tri) = dernier mot du champ nom,
+ * en ignorant un surnom final entre parenthèses.
+ * ex. "AHMED TIDIANY DIENG" -> "DIENG", "JUNIOR CISSOKHO" -> "CISSOKHO",
+ *     "Diouf (EHD)" -> "DIOUF" (l'affichage, lui, ne change pas)
  */
 function nomFamille($nom) {
     $parts = preg_split('/\s+/', trim($nom));
+    while (count($parts) > 1 && preg_match('/^\(.*\)$/u', end($parts))) {
+        array_pop($parts);
+    }
     return strtoupper(count($parts) ? end($parts) : '');
 }
 
@@ -94,13 +108,11 @@ function formatAuteurRecueil($prenom, $nom) {
     if (empty($tokens) || $tokens === ['']) {
         return trim($prenom);
     }
-    $famille = strtoupper(array_pop($tokens)); // dernier mot = nom de famille
+    $famille = strtoupper(array_pop($tokens));
     foreach ($tokens as &$t) {
-        // Prénoms composés : casse normale (MOUSTAPHA -> Moustapha, N. -> N.)
         $t = mb_convert_case($t, MB_CASE_TITLE, 'UTF-8');
     }
     unset($t);
-    // Normaliser aussi le prénom principal (ex. "DIMITRI" -> "Dimitri")
     $prenomNorm = mb_convert_case(trim($prenom), MB_CASE_TITLE, 'UTF-8');
     $parts = array_filter(array_merge([$prenomNorm], $tokens, [$famille]));
     return implode(' ', $parts);
@@ -113,11 +125,9 @@ function groupByTheme($textes) {
     $grouped = [];
     foreach ($textes as $t) {
         $theme = $t['theme'] ?: 'non_specifie';
-        // Exclure les thèmes hors liste (ex. emprise_ecrans)
         if (!in_array($theme, $ordreChapitres)) continue;
         $grouped[$theme][] = $t;
     }
-    // Trier chaque groupe par NOM DE FAMILLE (dernier mot du nom), puis prénom
     foreach ($grouped as &$group) {
         usort($group, function($a, $b) {
             $cmp = strcasecmp(nomFamille($a['nom']), nomFamille($b['nom']));
@@ -128,7 +138,6 @@ function groupByTheme($textes) {
         });
     }
     unset($group);
-    // Appliquer l'ordre voulu des chapitres
     $ordered = [];
     foreach ($ordreChapitres as $key) {
         if (isset($grouped[$key])) {
@@ -169,7 +178,6 @@ function generateManuscritWord() {
     $textes = getTextes4eEdition();
     $grouped = groupByTheme($textes);
 
-    // Générer le document RTF (compatible Word, LibreOffice, Google Docs)
     $rtf = generateRTF($grouped);
 
     header('Content-Type: application/rtf');
@@ -181,12 +189,10 @@ function generateManuscritWord() {
 }
 
 function rtfEscape($text) {
-    // Convertir les caractères spéciaux en RTF
     $text = str_replace('\\', '\\\\', $text);
     $text = str_replace('{', '\\{', $text);
     $text = str_replace('}', '\\}', $text);
 
-    // Convertir les caractères accentués et spéciaux
     $chars = [
         'à'=>'\\\'e0','â'=>'\\\'e2','ä'=>'\\\'e4',
         'é'=>'\\\'e9','è'=>'\\\'e8','ê'=>'\\\'ea','ë'=>'\\\'eb',
@@ -201,18 +207,17 @@ function rtfEscape($text) {
         'Ù'=>'\\\'d9','Û'=>'\\\'db',
         'Ç'=>'\\\'c7',
         '«'=>'\\\'ab','»'=>'\\\'bb',
-        '\u2019'=>'\\\'92', // apostrophe typographique
+        '\u2019'=>'\\\'92',
         '\u2018'=>'\\\'91',
         '\u201c'=>'\\\'93',
         '\u201d'=>'\\\'94',
-        '\u2013'=>'\\\'96', // tiret demi-cadratin
-        '\u2014'=>'\\\'97', // tiret cadratin
+        '\u2013'=>'\\\'96',
+        '\u2014'=>'\\\'97',
         '…'=>'\\\'85',
         '·'=>'\\\'b7',
         '•'=>'\\\'95',
     ];
 
-    // Traitement caractère par caractère pour les non-ASCII
     $result = '';
     $len = mb_strlen($text, 'UTF-8');
     for ($i = 0; $i < $len; $i++) {
@@ -225,7 +230,6 @@ function rtfEscape($text) {
         } elseif ($ord <= 255) {
             $result .= "\\'" . sprintf('%02x', $ord);
         } else {
-            // Unicode étendu : utiliser \uN
             $result .= "\\u" . $ord . "?";
         }
     }
@@ -236,8 +240,8 @@ function rtfParagraph($text, $bold = false, $italic = false, $fontSize = 24, $al
     $alignCode = ['left'=>'\\ql','center'=>'\\qc','right'=>'\\qr','justify'=>'\\qj'];
     $al = $alignCode[$align] ?? '\\ql';
     $rtlCode = $rtl ? '\\rtlpar\\rtlch ' : '';
-    $b  = $bold   ? '\\b '  : '';
-    $i  = $italic ? '\\i '  : '';
+    $b    = $bold   ? '\\b '  : '';
+    $i    = $italic ? '\\i '  : '';
     $bEnd = $bold   ? '\\b0 ' : '';
     $iEnd = $italic ? '\\i0 ' : '';
     $fs = "\\fs" . ($fontSize * 2);
@@ -250,33 +254,85 @@ function rtfPageBreak() {
 }
 
 function rtfSectionTitle($text) {
-    // Titre de chapitre (thème) : centré, grand, gras, avec ligne décorative
     $escaped = rtfEscape(strtoupper($text));
     return
         "{\\pard\\qc\\sb480\\sa120\\fs40\\b\\cf2 " . $escaped . "\\b0\\par}\n" .
         "{\\pard\\qc\\sa240\\fs20\\cf2 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
 }
 
-function rtfPoemTitle($titre, $langue) {
+// ─── OUTILS RTF ────────────────────────────────────────────────────────────────
+
+function rtfIsArabic($s) {
+    return (bool) preg_match('/\p{Arabic}/u', (string) $s);
+}
+
+function rtfRunText($text, $fs) {
+    $e = rtfEscape($text);
+    if (rtfIsArabic($text)) {
+        return '{\\rtlch\\af0\\afs' . $fs . '\\fs' . $fs . ' ' . $e . '}';
+    }
+    return $e;
+}
+
+function rtfTocLine($texte) {
+    $auteur = formatAuteurRecueil($texte['prenom'], $texte['nom']);
+    return "{\\pard\\plain\\f0\\ql\\li360\\fi-360\\tqr\\tldot\\tx8306\\sl276\\slmult1\\sa30\\fs28 "
+        . rtfEscape($auteur . ' : ') . rtfRunText($texte['titre'], 28)
+        . "\\tab {\\field\\flddirty{\\*\\fldinst{ PAGEREF poem_" . (int) $texte['id'] . " \\\\h }}{\\fldrslt 0}}\\par}\n";
+}
+
+function rtfHeaderFooter($chapitre, $avecEnTete = true) {
+    if ($avecEnTete) {
+        // Même en-tête sur toutes les pages : "Chapitre N : titre du chapitre"
+        $h  = "{\\headerl\\pard\\plain\\f0\\qc\\i\\fs22\\cf3 " . rtfEscape($chapitre) . "\\par}";
+        $h .= "{\\headerr\\pard\\plain\\f0\\qc\\i\\fs22\\cf3 " . rtfEscape($chapitre) . "\\par}";
+    } else {
+        $h  = "{\\headerl\\pard\\plain\\par}{\\headerr\\pard\\plain\\par}";
+    }
+    $h .= "{\\headerf\\pard\\plain\\par}";
+    foreach (['l', 'r', 'f'] as $k) {
+        $h .= "{\\footer" . $k . "\\pard\\plain\\f0\\qc\\fs24{\\field{\\*\\fldinst PAGE}{\\fldrslt 1}}\\par}";
+    }
+    return $h . "\n";
+}
+
+function rtfCompareTextes($a, $b) {
+    $cmp = strcasecmp(nomFamille($a['nom']), nomFamille($b['nom']));
+    if ($cmp !== 0) return $cmp;
+    $cmp = strcasecmp($a['prenom'], $b['prenom']);
+    if ($cmp !== 0) return $cmp;
+    return strcasecmp($a['nom'], $b['nom']);
+}
+
+// ─── POÈMES ────────────────────────────────────────────────────────────────────
+
+function rtfPoemTitle($titre, $langue, $id = null) {
     $rtl = ($langue === 'arabe');
-    $align = $rtl ? 'right' : 'center';
-    $escaped = rtfEscape($titre);
-    $rtlCode = $rtl ? '\\rtlpar\\rtlch ' : '';
-    return "{\\pard\\qc\\sb360\\sa120\\fs28\\b\\cf1 $rtlCode" . $escaped . "\\b0\\par}\n";
+    $bs = ($id !== null) ? "{\\*\\bkmkstart poem_" . (int) $id . "}" : '';
+    $be = ($id !== null) ? "{\\*\\bkmkend poem_" . (int) $id . "}" : '';
+    if ($rtl) {
+        return "{\\pard\\plain\\f0\\rtlpar\\qc\\sb360\\sa120\\keepn\\pagebb\\fs36\\b\\cf1 $bs\\rtlch\\ab\\af0\\afs36\\fs36 "
+            . rtfEscape($titre) . "$be\\par}\n";
+    }
+    return "{\\pard\\plain\\f0\\qc\\sb360\\sa120\\keepn\\pagebb\\fs36\\b\\cf1 $bs" . rtfEscape($titre) . "$be\\par}\n";
 }
 
 function rtfPoemContent($contenu, $langue) {
     $rtl = ($langue === 'arabe');
-    $align = $rtl ? 'right' : 'left';
-    $alignCode = $rtl ? '\\qr\\rtlpar\\rtlch ' : '\\ql ';
     $lines = explode("\n", $contenu);
     $out = '';
+    $premier = true;
     foreach ($lines as $line) {
         $line = rtrim($line);
-        if ($line === '') {
-            $out .= "{\\pard $alignCode\\sa60\\fs24\\par}\n";
+        if ($rtl) {
+            $txt = ($line === '') ? '' : "\\rtlch\\af0\\afs32\\fs32 " . rtfEscape($line);
+            $out .= "{\\pard\\plain\\f0\\rtlpar\\qr\\sl276\\slmult1\\sa60\\fs32 $txt\\par}\n";
+        } elseif ($line === '') {
+            $out .= "{\\pard\\plain\\f0\\ql\\sl276\\slmult1\\sa60\\fs32\\par}\n";
         } else {
-            $out .= "{\\pard $alignCode\\sa60\\fs24 " . rtfEscape($line) . "\\par}\n";
+            $keep = $premier ? '\\keepn' : '';
+            $out .= "{\\pard\\plain\\f0\\ql\\li360\\fi-360\\sl276\\slmult1\\sa60\\fs32$keep " . rtfEscape($line) . "\\par}\n";
+            $premier = false;
         }
     }
     return $out;
@@ -285,18 +341,22 @@ function rtfPoemContent($contenu, $langue) {
 function rtfAuthorLine($prenom, $nom, $ville = '') {
     $author = formatAuteurRecueil($prenom, $nom);
     if ($ville) $author .= ', ' . $ville;
-    return "{\\pard\\qr\\sb120\\sa240\\fs22\\i\\cf3 " . rtfEscape($author) . "\\i0\\par}\n";
+    return "{\\pard\\plain\\f0\\qr\\sb120\\sa240\\fs28\\i\\cf3 " . rtfEscape($author) . "\\par}\n";
 }
 
+// ─── DOCUMENT ──────────────────────────────────────────────────────────────────
+
 function generateRTF($grouped) {
-    // En-tête RTF
-    $rtf  = "{\\rtf1\\ansi\\ansicpg1252\\deff0\n";
+    $rtf  = "{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1\n";
     $rtf .= "{\\fonttbl{\\f0\\froman\\fcharset0 Times New Roman;}{\\f1\\fswiss\\fcharset0 Arial;}{\\f2\\fmodern\\fcharset0 Courier New;}}\n";
     // Palette de couleurs (charte Penccum Ndongo) :
-    //   1 = bleu #0081c1 (titres poèmes, sous-titre), 2 = orange #fe7a12 (titres thèmes, couverture), 3 = gris (auteurs)
+    //   1 = bleu #0081c1, 2 = orange #fe7a12, 3 = gris #666666
     $rtf .= "{\\colortbl ;\\red0\\green129\\blue193;\\red254\\green122\\blue18;\\red102\\green102\\blue102;\\red0\\green0\\blue0;}\n";
-    $rtf .= "\\paperw11906\\paperh16838\\margl1800\\margr1800\\margt1440\\margb1440\n"; // A4, marges 3.2cm
-    $rtf .= "\\widowctrl\\hyphauto\n";
+    $rtf .= "\\paperw11906\\paperh16838\\margl1800\\margr1800\\margt1440\\margb1440\n";
+    $rtf .= "\\widowctrl\\hyphauto\\facingp\n";
+
+    // ═══ SECTION 1 : COUVERTURE + 4e DE COUVERTURE (sans numéro, sans en-tête) ═══
+    $rtf .= "\\sectd\\sbkpage\n";
 
     // ─── PAGE DE COUVERTURE ───────────────────────────────────────────────────
     $rtf .= "{\\pard\\qc\\sb2880\\sa120\\fs72\\b\\cf2 " . rtfEscape("LES MOTS DU SILENCE") . "\\b0\\par}\n";
@@ -331,105 +391,121 @@ function generateRTF($grouped) {
     $rtf .= "{\\pard\\ql\\sa360\\fs22\\i " . rtfEscape("La preuve éclatante que la jeunesse africaine a beaucoup à dire. Et à faire entendre.") . "\\i0\\par}\n";
     $rtf .= "{\\pard\\qc\\sa120\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
     $rtf .= "{\\pard\\qc\\sa120\\fs20\\b " . rtfEscape("Ganndàl Afrik Éditions") . "\\b0\\par}\n";
-    $rtf .= rtfPageBreak();
+    $rtf .= "\\sect\n";
 
-    // ─── PAGE DE DÉDICACE ET REMERCIEMENTS (page 3) ──────────────────────────
-    $jury = getMembreJury4eEdition();
+    // ═══ SECTION 2 : REMERCIEMENTS, COPYRIGHT, AVANT-PROPOS, SOMMAIRE ═══════
+    $rtf .= "\\sectd\\sbkpage\n" . rtfHeaderFooter('', false);
+
+    // ─── PAGE DE REMERCIEMENTS ────────────────────────────────────────────────
+    $jury  = getMembreJury4eEdition();
+    $corps = "\\sl276\\slmult1\\fs32";
 
     $rtf .= "{\\pard\\qc\\sb720\\sa240\\fs36\\b\\cf2 " . rtfEscape("REMERCIEMENTS") . "\\b0\\par}\n";
     $rtf .= "{\\pard\\qc\\sa360\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
 
     $intro = "Penccum Ndongo et l'ensemble de l'équipe du Concours de Poésie Inédit & Innovant (CP2i) adressent leurs sincères remerciements et leur profonde gratitude à toutes celles et tous ceux qui ont contribué, de près ou de loin, à la réalisation de ce recueil.";
-    $rtf .= "{\\pard\\qj\\sb120\\sa240\\fs24 " . rtfEscape($intro) . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qj\\sb120\\sa240$corps " . rtfEscape($intro) . "\\par}\n";
 
-    // — Membres du jury —
     if (!empty($jury)) {
-        $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs24\\b " . rtfEscape("Membres du jury") . "\\b0\\par}\n";
+        $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60$corps\\b " . rtfEscape("Membres du jury") . "\\par}\n";
         foreach ($jury as $membre) {
             $nom = formatAuteurRecueil($membre['prenom'], $membre['nom']);
-            $rtf .= "{\\pard\\ql\\li360\\sa30\\fs24 " . rtfEscape($nom) . "\\par}\n";
+            $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps " . rtfEscape($nom) . "\\par}\n";
         }
     }
 
-    // — Sponsors —
-    $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs24\\b " . rtfEscape("Nos sponsors") . "\\b0\\par}\n";
-    $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\i0\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60$corps\\b " . rtfEscape("Nos sponsors") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\par}\n";
 
-    // — Parrains et marraines —
-    $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs24\\b " . rtfEscape("Parrains & marraines") . "\\b0\\par}\n";
-    $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\i0\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60$corps\\b " . rtfEscape("Parrains & marraines") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\par}\n";
 
-    // — Partenaires —
-    $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs24\\b " . rtfEscape("Partenaires") . "\\b0\\par}\n";
-    $rtf .= "{\\pard\\ql\\li360\\sa30\\fs24 " . rtfEscape("Ganndàl Afrik Éditions") . "\\par}\n";
-    $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22\\i\\cf3 " . rtfEscape("— Autres partenaires à renseigner —") . "\\i0\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60$corps\\b " . rtfEscape("Partenaires") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps " . rtfEscape("Ganndàl Afrik Éditions") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps\\i\\cf3 " . rtfEscape("— Autres partenaires à renseigner —") . "\\par}\n";
 
-    // — Autres soutiens —
-    $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs24\\b " . rtfEscape("Soutiens") . "\\b0\\par}\n";
-    $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\i0\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60$corps\\b " . rtfEscape("Soutiens") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\ql\\li360\\sa30$corps\\i\\cf3 " . rtfEscape("— À renseigner —") . "\\par}\n";
 
-    // — Mot de clôture —
     $closing = "À tous les poètes participants, pour leur courage d'avoir mis leurs mots en lumière. Ce recueil est le vôtre.";
-    $rtf .= "{\\pard\\qc\\sb360\\sa120\\fs22\\i " . rtfEscape($closing) . "\\i0\\par}\n";
-    $rtf .= "{\\pard\\qc\\sa120\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
-    $rtf .= "{\\pard\\qc\\sa120\\fs20\\b " . rtfEscape("L'équipe Penccum Ndongo") . "\\b0\\par}\n";
-    $rtf .= rtfPageBreak();
-    //     qu'un texte bouge. L'ordre Auteur : Titre reste toujours juste.) ────
-    $rtf .= "{\\pard\\qc\\sb480\\sa240\\fs36\\b\\cf1 " . rtfEscape("SOMMAIRE") . "\\b0\\par}\n";
-    $rtf .= "{\\pard\\qc\\sa360\\fs20\\cf3 " . str_repeat("\\_", 30) . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sb360\\sa120$corps\\i " . rtfEscape($closing) . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa120\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa120$corps\\b " . rtfEscape("L'équipe Penccum Ndongo") . "\\par}\n";
+
+    // ─── PAGE DE TITRE OFFICIELLE + COPYRIGHT ─────────────────────────────────
+    $rtf .= "{\\pard\\plain\\f0\\qc\\pagebb\\sb1440\\sa120\\fs72\\b\\cf2 " . rtfEscape("LES MOTS DU SILENCE") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs28\\i\\cf1 " . rtfEscape("Quand la plume défie l'algorithme") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa480\\fs24 " . rtfEscape("Recueil de poèmes — 4e Édition CP2i — 2026") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sb960\\sa120\\fs24 " . rtfEscape("© Penccum Ndongo / Ganndàl Afrik Éditions 2026 — Tous droits réservés") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa120\\fs24 " . rtfEscape(CP2I_ISBN_LIGNE) . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa120\\fs24 " . rtfEscape(CP2I_DEPOT_LEGAL_LIGNE) . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa120\\fs24 " . rtfEscape("Imprimeur : — À renseigner —") . "\\par}\n";
+
+    // ─── AVANT-PROPOS (placeholder) ───────────────────────────────────────────
+    $rtf .= "{\\pard\\plain\\f0\\qc\\pagebb\\sb480\\sa240\\fs36\\b\\cf2 " . rtfEscape("AVANT-PROPOS") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sb240$corps\\i\\cf3 " . rtfEscape("— À renseigner par l'équipe Penccum Ndongo —") . "\\par}\n";
+
+    // ─── SOMMAIRE ─────────────────────────────────────────────────────────────
+    $rtf .= "{\\pard\\plain\\f0\\qc\\pagebb\\sb480\\sa240\\fs36\\b\\cf1 " . rtfEscape("SOMMAIRE") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa360\\fs20\\cf3 " . str_repeat("\\_", 30) . "\\par}\n";
 
     $chapterNum = 0;
     foreach ($grouped as $theme => $items) {
         $chapterNum++;
-        $themeLabel = getThemeLabel($theme);
-        $chapterTitle = rtfEscape("Chapitre $chapterNum — " . strtoupper($themeLabel));
-
-        // Ligne de chapitre : CHAPITRE N — TITRE
-        $rtf .= "{\\pard\\ql\\sb300\\sa60\\fs26\\b\\cf2 $chapterTitle\\b0\\par}\n";
-
+        $chapterTitle = rtfEscape("Chapitre $chapterNum — " . mb_strtoupper(getThemeLabel($theme), 'UTF-8'));
+        $rtf .= "{\\pard\\plain\\f0\\ql\\sb300\\sa60\\fs32\\b\\cf2 $chapterTitle\\par}\n";
         foreach ($items as $texte) {
-            $auteur = rtfEscape(formatAuteurRecueil($texte['prenom'], $texte['nom']));
-            $titre  = rtfEscape($texte['titre']);
-            // Ligne texte : Prénom NOM : Titre
-            $rtf .= "{\\pard\\ql\\li360\\sa30\\fs22 $auteur : $titre\\par}\n";
+            $rtf .= rtfTocLine($texte);
         }
     }
-    $rtf .= rtfPageBreak();
+    $rtf .= "\\sect\n";
 
-    // ─── CHAPITRES (un thème = un chapitre) ───────────────────────────────────
+    // ═══ SECTIONS 3+ : CHAPITRES ═════════════════════════════════════════════
     $chapterNum = 0;
     foreach ($grouped as $theme => $items) {
         $chapterNum++;
         $themeLabel = getThemeLabel($theme);
+        $rtf .= "\\sectd\\sbkpage\\titlepg\n" . rtfHeaderFooter("Chapitre $chapterNum : " . $themeLabel, true);
 
         // Page de titre du chapitre
-        $rtf .= "{\\pard\\qc\\sb1440\\sa120\\fs28\\cf3 " . rtfEscape("Chapitre $chapterNum") . "\\par}\n";
-        $rtf .= "{\\pard\\qc\\sb120\\sa240\\fs48\\b\\cf2 " . rtfEscape(strtoupper($themeLabel)) . "\\b0\\par}\n";
-        $rtf .= "{\\pard\\qc\\sa480\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
-        $rtf .= rtfPageBreak();
+        $rtf .= "{\\pard\\plain\\f0\\qc\\sb1440\\sa120\\fs28\\cf3 " . rtfEscape("Chapitre $chapterNum") . "\\par}\n";
+        $rtf .= "{\\pard\\plain\\f0\\qc\\sb120\\sa240\\fs40\\b\\cf2 " . rtfEscape(mb_strtoupper($themeLabel, 'UTF-8')) . "\\par}\n";
+        $rtf .= "{\\pard\\plain\\f0\\qc\\sa480\\fs20\\cf3 \\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\_\\par}\n";
 
-        $lastTexteKey = count($items) - 1;
-        foreach ($items as $idx => $texte) {
-            // Titre du poème
-            $rtf .= rtfPoemTitle($texte['titre'], $texte['langue']);
-
-            // Séparateur
-            $rtf .= "{\\pard\\qc\\sa120\\fs18\\cf3 \\emdash\\emdash\\emdash\\par}\n";
-
-            // Contenu du poème
+        foreach ($items as $texte) {
+            $rtf .= rtfPoemTitle($texte['titre'], $texte['langue'], $texte['id']);
+            $rtf .= "{\\pard\\plain\\f0\\qc\\sa120\\keepn\\fs18\\cf3 \\emdash\\emdash\\emdash\\par}\n";
             $rtf .= rtfPoemContent($texte['contenu'], $texte['langue']);
-
-            // Nom de l'auteur (aligné à droite, italique)
             $rtf .= rtfAuthorLine($texte['prenom'], $texte['nom'], $texte['ville'] ?? '');
+        }
+        $rtf .= "\\sect\n";
+    }
 
-            // Saut de page après chaque poème, sauf le tout dernier
-            // (sinon Word ajoute une page vide en fin de document)
-            $isVeryLast = ($theme === array_key_last($grouped) && $idx === $lastTexteKey);
-            if (!$isVeryLast) {
-                $rtf .= rtfPageBreak();
-            }
+    // ═══ INDEX DES AUTEURS ════════════════════════════════════════════════════
+    $rtf .= "\\sectd\\sbkpage\\titlepg\n" . rtfHeaderFooter('', false);
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sb480\\sa240\\fs36\\b\\cf1 " . rtfEscape("INDEX DES AUTEURS") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa360\\fs20\\cf3 " . str_repeat("\\_", 30) . "\\par}\n";
+
+    $tous = [];
+    foreach ($grouped as $items) {
+        foreach ($items as $texte) {
+            $tous[] = $texte;
         }
     }
+    usort($tous, 'rtfCompareTextes');
+    foreach ($tous as $texte) {
+        $rtf .= rtfTocLine($texte);
+    }
+    $rtf .= "\\sect\n";
+
+    // ═══ COLOPHON ════════════════════════════════════════════════════════════
+    $rtf .= "\\sectd\\sbkpage\\titlepg\n" . rtfHeaderFooter('', false);
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sb2880\\sa240\\fs28 " . rtfEscape("Achevé d'imprimer : — À renseigner —") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs28 " . rtfEscape("Imprimeur : — À renseigner —") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs28 " . rtfEscape("Date : — À renseigner —") . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs28 " . rtfEscape(CP2I_DEPOT_LEGAL_LIGNE) . "\\par}\n";
+    $rtf .= "{\\pard\\plain\\f0\\qc\\sa240\\fs28\\b " . rtfEscape("Imprimé au Sénégal") . "\\par}\n";
 
     // Fermeture RTF
     $rtf .= "}\n";
