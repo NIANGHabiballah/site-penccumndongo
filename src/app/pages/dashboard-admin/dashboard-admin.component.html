@@ -109,6 +109,13 @@
         <i class="fas fa-book-open"></i> Manuscrit Recueil
       </div>
 
+      <div class="nav-item" [class.active]="currentView === 'confirmations-ceremonie'" (click)="setCurrentView('confirmations-ceremonie'); loadConfirmationsCeremonie()">
+        <i class="fas fa-calendar-check"></i> Cérémonie 27/12
+        <span class="notification-badge" *ngIf="confirmationsStats.total_confirmations > 0">
+          {{ confirmationsStats.total_confirmations }}
+        </span>
+      </div>
+
       <div class="nav-item nav-item-finance" routerLink="/admin/finance">
         <i class="fas fa-coins"></i> Gestion Financière
       </div>
@@ -2858,6 +2865,234 @@
       <div *ngSwitchCase="'manuscrit'" class="manuscrit-section">
         <app-manuscrit [editionId]="editionActive?.numero ?? 4"></app-manuscrit>
       </div>
+
+      <!-- ═══ CONFIRMATIONS CÉRÉMONIE 27/12/2026 ═══════════════════════════ -->
+      <div *ngSwitchCase="'confirmations-ceremonie'" class="cc-admin-section">
+
+        <!-- En-tête -->
+        <div class="cc-admin-header">
+          <div class="cc-admin-header-left">
+            <div class="cc-admin-icon"><i class="fas fa-award"></i></div>
+            <div>
+              <h2>Cérémonie de Remise des Prix</h2>
+              <p class="cc-admin-subtitle">
+                <i class="fas fa-calendar-alt"></i> Dimanche 27 décembre 2026 — 09h00 &nbsp;·&nbsp;
+                <i class="fas fa-map-marker-alt"></i> Maison de l'Île, Saint-Louis
+              </p>
+            </div>
+          </div>
+          <div class="cc-admin-actions">
+            <button class="cc-btn-refresh" (click)="loadConfirmationsCeremonie()" [disabled]="confirmationsLoading">
+              <i class="fas" [class.fa-sync]="!confirmationsLoading" [class.fa-spinner]="confirmationsLoading"
+                 [class.fa-spin]="confirmationsLoading"></i>
+              Actualiser
+            </button>
+            <button class="cc-btn-export" (click)="exportConfirmationsCSV()" *ngIf="confirmationsList.length > 0">
+              <i class="fas fa-download"></i> Exporter CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="cc-kpis" *ngIf="!confirmationsLoading">
+          <div class="cc-kpi cc-kpi-blue">
+            <div class="cc-kpi-icon"><i class="fas fa-users"></i></div>
+            <div class="cc-kpi-data">
+              <div class="cc-kpi-num">{{ confirmationsStats.total_participants || 0 }}</div>
+              <div class="cc-kpi-label">Participants édition 4</div>
+            </div>
+          </div>
+          <div class="cc-kpi cc-kpi-orange">
+            <div class="cc-kpi-icon"><i class="fas fa-check-circle"></i></div>
+            <div class="cc-kpi-data">
+              <div class="cc-kpi-num">{{ confirmationsStats.total_confirmations || 0 }}</div>
+              <div class="cc-kpi-label">Ont confirmé</div>
+            </div>
+          </div>
+          <div class="cc-kpi cc-kpi-green">
+            <div class="cc-kpi-icon"><i class="fas fa-user-check"></i></div>
+            <div class="cc-kpi-data">
+              <div class="cc-kpi-num">{{ confirmationsStats.presents || 0 }}</div>
+              <div class="cc-kpi-label">Présents</div>
+            </div>
+          </div>
+          <div class="cc-kpi cc-kpi-yellow">
+            <div class="cc-kpi-icon"><i class="fas fa-user-friends"></i></div>
+            <div class="cc-kpi-data">
+              <div class="cc-kpi-num">{{ confirmationsStats.absents || 0 }}</div>
+              <div class="cc-kpi-label">Représentés / à distance</div>
+            </div>
+          </div>
+          <div class="cc-kpi cc-kpi-grey">
+            <div class="cc-kpi-icon"><i class="fas fa-clock"></i></div>
+            <div class="cc-kpi-data">
+              <div class="cc-kpi-num">{{ confirmationsStats.non_confirmes || 0 }}</div>
+              <div class="cc-kpi-label">Sans réponse</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modes de réception -->
+        <div class="cc-modes" *ngIf="confirmationsStats.modes_reception?.length">
+          <div class="cc-modes-title">
+            <i class="fas fa-scroll"></i> Attestations à préparer
+          </div>
+          <div class="cc-modes-grid">
+            <div class="cc-mode-stat" *ngFor="let m of confirmationsStats.modes_reception">
+              <i class="fas" [class.fa-award]="m.mode_reception==='physique'"
+                             [class.fa-envelope]="m.mode_reception==='email'"
+                             [class.fa-whatsapp]="m.mode_reception==='whatsapp'"></i>
+              <span class="cc-mode-nb">{{ m.nb }}</span>
+              <span class="cc-mode-label">{{ getModeReceptionLabel(m.mode_reception) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filtres -->
+        <div class="cc-filters">
+          <div class="cc-filter-tabs">
+            <button class="cc-ftab" [class.active]="confirmationsFiltre === 'tous'"
+                    (click)="confirmationsFiltre = 'tous'; filtrerConfirmations()">
+              <i class="fas fa-list"></i> Tous
+              <span class="cc-ftab-count">{{ confirmationsList.length }}</span>
+            </button>
+            <button class="cc-ftab" [class.active]="confirmationsFiltre === 'presents'"
+                    (click)="confirmationsFiltre = 'presents'; filtrerConfirmations()">
+              <i class="fas fa-user-check"></i> Présents
+              <span class="cc-ftab-count">{{ confirmationsStats.presents || 0 }}</span>
+            </button>
+            <button class="cc-ftab" [class.active]="confirmationsFiltre === 'absents'"
+                    (click)="confirmationsFiltre = 'absents'; filtrerConfirmations()">
+              <i class="fas fa-user-friends"></i> Absents
+              <span class="cc-ftab-count">{{ confirmationsStats.absents || 0 }}</span>
+            </button>
+          </div>
+          <div class="cc-search">
+            <i class="fas fa-search"></i>
+            <input type="text" placeholder="Rechercher par nom ou email…"
+                   [(ngModel)]="confirmationsSearch"
+                   (input)="filtrerConfirmations()">
+          </div>
+        </div>
+
+        <!-- État chargement -->
+        <div class="cc-loading" *ngIf="confirmationsLoading">
+          <i class="fas fa-spinner fa-spin"></i> Chargement…
+        </div>
+        <div class="cc-empty" *ngIf="!confirmationsLoading && confirmationsFiltrees.length === 0">
+          <i class="fas fa-inbox"></i>
+          <p>Aucune confirmation trouvée.</p>
+          <small>Le formulaire est accessible à :<br>
+            <a href="https://penccumndongo.com/confirmation-ceremonie" target="_blank">
+              penccumndongo.com/confirmation-ceremonie
+            </a>
+          </small>
+        </div>
+
+        <!-- Tableau desktop -->
+        <div class="cc-table-wrap" *ngIf="!confirmationsLoading && confirmationsFiltrees.length > 0">
+          <table class="cc-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Participant</th>
+                <th>Contact</th>
+                <th>Présence</th>
+                <th>Représentant</th>
+                <th>Attestation</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let c of confirmationsFiltrees; let i = index"
+                  [class.cc-row-present]="c.present == 1"
+                  [class.cc-row-absent]="c.present == 0">
+                <td class="cc-td-num">{{ i + 1 }}</td>
+                <td class="cc-td-nom">
+                  <div class="cc-participant-name">{{ c.prenom }} {{ c.nom | uppercase }}</div>
+                  <div class="cc-participant-email">{{ c.email }}</div>
+                </td>
+                <td class="cc-td-contact">
+                  <div *ngIf="c.telephone">
+                    <i class="fas fa-phone"></i>
+                    <a href="tel:{{ c.telephone }}">{{ c.telephone }}</a>
+                  </div>
+                  <div *ngIf="c.whatsapp">
+                    <i class="fab fa-whatsapp"></i>
+                    <a href="https://wa.me/{{ formatWhatsApp(c.whatsapp) }}"
+                       target="_blank">{{ c.whatsapp }}</a>
+                  </div>
+                </td>
+                <td class="cc-td-presence">
+                  <span class="cc-badge" [class.cc-badge-present]="c.present == 1" [class.cc-badge-absent]="c.present == 0">
+                    <i class="fas" [class.fa-check]="c.present == 1" [class.fa-times]="c.present == 0"></i>
+                    {{ c.present == 1 ? 'Présent(e)' : 'Absent(e)' }}
+                  </span>
+                </td>
+                <td class="cc-td-rep">
+                  <span *ngIf="c.representant_nom" class="cc-rep">
+                    <i class="fas fa-user-friends"></i> {{ c.representant_nom }}
+                    <small *ngIf="c.representant_tel">· {{ c.representant_tel }}</small>
+                  </span>
+                  <span *ngIf="!c.representant_nom" class="cc-na">—</span>
+                </td>
+                <td class="cc-td-mode">
+                  <span class="cc-mode-chip" [class.cc-mode-physique]="c.mode_reception==='physique'"
+                        [class.cc-mode-email]="c.mode_reception==='email'"
+                        [class.cc-mode-whatsapp]="c.mode_reception==='whatsapp'">
+                    <i class="fas" [class.fa-award]="c.mode_reception==='physique'"
+                                   [class.fa-envelope]="c.mode_reception==='email'"
+                                   [class.fab]="c.mode_reception==='whatsapp'"
+                                   [class.fa-whatsapp]="c.mode_reception==='whatsapp'"></i>
+                    {{ getModeReceptionLabel(c.mode_reception) }}
+                  </span>
+                </td>
+                <td class="cc-td-date">{{ c.created_at | date:'dd/MM HH:mm' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Cartes mobiles -->
+        <div class="cc-cards-mobile" *ngIf="!confirmationsLoading && confirmationsFiltrees.length > 0">
+          <div class="cc-card-mobile" *ngFor="let c of confirmationsFiltrees; let i = index"
+               [class.cc-card-present]="c.present == 1"
+               [class.cc-card-absent]="c.present == 0">
+            <div class="cc-card-top">
+              <span class="cc-card-num">{{ i + 1 }}</span>
+              <span class="cc-badge" [class.cc-badge-present]="c.present == 1" [class.cc-badge-absent]="c.present == 0">
+                <i class="fas" [class.fa-check]="c.present == 1" [class.fa-times]="c.present == 0"></i>
+                {{ c.present == 1 ? 'Présent(e)' : 'Absent(e)' }}
+              </span>
+            </div>
+            <div class="cc-card-name">{{ c.prenom }} {{ c.nom | uppercase }}</div>
+            <div class="cc-card-email">{{ c.email }}</div>
+            <div class="cc-card-row" *ngIf="c.telephone">
+              <i class="fas fa-phone"></i>
+              <a href="tel:{{ c.telephone }}">{{ c.telephone }}</a>
+            </div>
+            <div class="cc-card-row" *ngIf="c.whatsapp">
+              <i class="fab fa-whatsapp"></i>
+              <a href="https://wa.me/{{ c.whatsapp }}" target="_blank">{{ c.whatsapp }}</a>
+            </div>
+            <div class="cc-card-row" *ngIf="c.representant_nom">
+              <i class="fas fa-user-friends"></i>
+              <span>{{ c.representant_nom }}<span *ngIf="c.representant_tel"> · {{ c.representant_tel }}</span></span>
+            </div>
+            <div class="cc-card-row">
+              <i class="fas fa-scroll"></i>
+              <span class="cc-mode-chip"
+                    [class.cc-mode-physique]="c.mode_reception==='physique'"
+                    [class.cc-mode-email]="c.mode_reception==='email'"
+                    [class.cc-mode-whatsapp]="c.mode_reception==='whatsapp'">
+                {{ getModeReceptionLabel(c.mode_reception) }}
+              </span>
+            </div>
+            <div class="cc-card-date">{{ c.created_at | date:'dd/MM/yyyy HH:mm' }}</div>
+          </div>
+        </div>
+
+      </div><!-- fin confirmations-ceremonie -->
 
       <!-- Notes & Classement -->
       <div *ngSwitchCase="'notes-participants'" class="notes-participants-management">

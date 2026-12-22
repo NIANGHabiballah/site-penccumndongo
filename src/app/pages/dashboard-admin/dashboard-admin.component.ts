@@ -843,6 +843,81 @@ export class DashboardAdminComponent implements OnInit, OnDestroy {
     }, 4000);
   }
 
+  // ── Confirmations cérémonie 27/12/2026 ────────────────────────────────────
+  confirmationsLoading       = false;
+  confirmationsList: any[]   = [];
+  confirmationsFiltrees: any[] = [];
+  confirmationsFiltre        = 'tous';
+  confirmationsSearch        = '';
+  confirmationsStats: any    = { total_participants: 0, total_confirmations: 0, presents: 0, absents: 0, non_confirmes: 0, modes_reception: [] };
+  private ADMIN_KEY_CEREMONIE = 'CP2iCeremonie2026';
+
+  loadConfirmationsCeremonie() {
+    this.confirmationsLoading = true;
+    const base = this.cp2iApi['baseUrl'];
+    // Charger stats et liste en parallèle
+    this.http.get<any>(`${base}/cp2i-confirmation-ceremonie.php?action=stats&admin_key=${this.ADMIN_KEY_CEREMONIE}`)
+      .subscribe({
+        next: res => { if (res.success) this.confirmationsStats = res; },
+        error: () => {}
+      });
+    this.http.get<any>(`${base}/cp2i-confirmation-ceremonie.php?action=liste&admin_key=${this.ADMIN_KEY_CEREMONIE}`)
+      .subscribe({
+        next: res => {
+          this.confirmationsLoading = false;
+          this.confirmationsList   = res.confirmations || [];
+          this.filtrerConfirmations();
+        },
+        error: () => { this.confirmationsLoading = false; }
+      });
+  }
+
+  filtrerConfirmations() {
+    let result = [...this.confirmationsList];
+    if (this.confirmationsFiltre === 'presents') result = result.filter(c => c.present == 1);
+    if (this.confirmationsFiltre === 'absents')  result = result.filter(c => c.present == 0);
+    if (this.confirmationsSearch.trim()) {
+      const q = this.confirmationsSearch.toLowerCase();
+      result = result.filter(c =>
+        (c.nom   || '').toLowerCase().includes(q) ||
+        (c.prenom|| '').toLowerCase().includes(q) ||
+        (c.email || '').toLowerCase().includes(q)
+      );
+    }
+    this.confirmationsFiltrees = result;
+  }
+
+  formatWhatsApp(num: string): string {
+    if (!num) return '';
+    const n = num.replace(/\s/g, '');
+    return n.startsWith('0') ? '221' + n.slice(1) : n;
+  }
+
+  getModeReceptionLabel(mode: string): string {
+    const m: Record<string, string> = { physique: 'En main propre', email: 'Par email', whatsapp: 'Par WhatsApp' };
+    return m[mode] || mode;
+  }
+
+  exportConfirmationsCSV() {
+    if (!this.confirmationsList.length) return;
+    const header = ['#', 'Prénom', 'Nom', 'Email', 'Téléphone', 'WhatsApp', 'Présent', 'Représentant', 'Tél. représentant', 'Mode attestation', 'Date'];
+    const rows = this.confirmationsList.map((c, i) => [
+      i + 1, c.prenom, c.nom, c.email, c.telephone || '', c.whatsapp || '',
+      c.present == 1 ? 'Oui' : 'Non',
+      c.representant_nom || '', c.representant_tel || '',
+      this.getModeReceptionLabel(c.mode_reception),
+      c.created_at
+    ]);
+    const csv = [header, ...rows].map(r => r.map((v: any) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `confirmations_ceremonie_27dec2026_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   setCurrentView(view: string) {
     this.currentView = view;
     if (view === 'chat-support') {
