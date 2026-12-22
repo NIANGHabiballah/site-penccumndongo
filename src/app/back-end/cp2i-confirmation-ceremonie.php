@@ -138,9 +138,9 @@ if ($method === 'POST' && $action === 'confirmer') {
 
     $nomComplet = $prenom . ' ' . strtoupper($nom);
     if ($present) {
-        $msg = "Merci $nomComplet ! Votre présence à la cérémonie du 27 décembre 2026 à la Maison de l'Île de Saint-Louis est bien enregistrée. Votre diplôme vous sera remis sur place.";
+        $msg = "Merci $nomComplet ! Votre présence à la cérémonie du dimanche 27 décembre 2026 à 09h00 à la Maison de l'Île de Saint-Louis est bien enregistrée. Votre attestation de participation vous sera remise sur place.";
     } else {
-        $msg = "Merci $nomComplet ! Votre confirmation a été enregistrée. Votre diplôme vous sera transmis par $mode_reception.";
+        $msg = "Merci $nomComplet ! Votre confirmation a été enregistrée. Votre attestation de participation vous sera transmise par $mode_reception.";
     }
 
     echo json_encode(['success' => true, 'message' => $msg]);
@@ -199,13 +199,47 @@ if ($method === 'PUT' && $action === 'modifier') {
 // ════════════════════════════════════════════════════════════════════════════
 if ($method === 'GET' && $action === 'check') {
     $email = strtolower(trim($_GET['email'] ?? ''));
-    if (!$email) { echo json_encode(['found' => false]); exit; }
+    if (!$email || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        echo json_encode(['found' => false, 'valid_participant' => false]);
+        exit;
+    }
 
+    // Vérifier que cet email appartient à un participant de l'édition 4
+    $check = $pdo->prepare("
+        SELECT u.id, u.nom, u.prenom, u.telephone, u.whatsapp
+        FROM cp2i_users u
+        JOIN cp2i_textes t ON t.user_id = u.id
+        WHERE LOWER(TRIM(u.email)) = LOWER(?) AND t.edition_id = 4
+        LIMIT 1
+    ");
+    $check->execute([$email]);
+    $participant = $check->fetch();
+
+    if (!$participant) {
+        echo json_encode([
+            'found'             => false,
+            'valid_participant' => false,
+            'message'           => "Cette adresse email ne correspond à aucun participant de la 4e édition du CP2i. Vérifiez l'adresse utilisée lors de votre inscription."
+        ]);
+        exit;
+    }
+
+    // Vérifier si déjà confirmé
     $stmt = $pdo->prepare("SELECT id, present, representant_nom, representant_tel, mode_reception, commentaire FROM cp2i_confirmations_ceremonie WHERE LOWER(email) = LOWER(?) AND edition_id = 4");
     $stmt->execute([$email]);
     $row = $stmt->fetch();
 
-    echo json_encode(['found' => (bool)$row, 'data' => $row ?: null]);
+    echo json_encode([
+        'found'             => (bool)$row,
+        'valid_participant' => true,
+        'participant'       => [
+            'nom'       => $participant['nom'],
+            'prenom'    => $participant['prenom'],
+            'telephone' => $participant['telephone'] ?? '',
+            'whatsapp'  => $participant['whatsapp']  ?? '',
+        ],
+        'data' => $row ?: null
+    ]);
     exit;
 }
 

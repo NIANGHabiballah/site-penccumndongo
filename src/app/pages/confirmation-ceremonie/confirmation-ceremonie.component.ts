@@ -26,7 +26,7 @@ import { environment } from '../../../environments/environment';
           <div class="cc-event-info">
             <div class="cc-event-item">
               <i class="fas fa-calendar-alt"></i>
-              <span>Samedi 27 décembre 2026</span>
+              <span>Dimanche 27 décembre 2026 — 09h00</span>
             </div>
             <div class="cc-event-item">
               <i class="fas fa-map-marker-alt"></i>
@@ -34,8 +34,8 @@ import { environment } from '../../../environments/environment';
             </div>
           </div>
           <p class="cc-subtitle">
-            Confirmez votre présence pour que nous puissions préparer votre diplôme
-            dans les meilleures conditions.
+            Confirmez votre présence pour que nous puissions préparer votre
+            <strong>attestation de participation</strong> dans les meilleures conditions.
           </p>
         </div>
       </div>
@@ -132,7 +132,7 @@ import { environment } from '../../../environments/environment';
                   <div class="cc-radio-icon present"><i class="fas fa-user-check"></i></div>
                   <div class="cc-radio-text">
                     <strong>Oui, je serai présent(e)</strong>
-                    <span>Je viens en personne retirer mon diplôme</span>
+                    <span>Je viens en personne retirer mon attestation de participation</span>
                   </div>
                   <div class="cc-radio-check"><i class="fas fa-check-circle"></i></div>
                 </div>
@@ -144,7 +144,7 @@ import { environment } from '../../../environments/environment';
                   <div class="cc-radio-icon absent"><i class="fas fa-user-times"></i></div>
                   <div class="cc-radio-text">
                     <strong>Non, je ne pourrai pas venir</strong>
-                    <span>Je désigne un représentant ou reçois mon diplôme à distance</span>
+                    <span>Je désigne un représentant ou reçois mon attestation à distance</span>
                   </div>
                   <div class="cc-radio-check"><i class="fas fa-check-circle"></i></div>
                 </div>
@@ -155,7 +155,7 @@ import { environment } from '../../../environments/environment';
             <div class="cc-representant-block" *ngIf="confirmForm.get('present')?.value === false">
               <div class="cc-info-banner">
                 <i class="fas fa-info-circle"></i>
-                Si vous envoyez un représentant, indiquez ses coordonnées. Sinon, choisissez comment recevoir votre diplôme.
+                Si vous envoyez un représentant, indiquez ses coordonnées. Sinon, choisissez comment recevoir votre attestation.
               </div>
 
               <div class="cc-row">
@@ -182,9 +182,9 @@ import { environment } from '../../../environments/environment';
               </div>
             </div>
 
-            <!-- Mode de réception du diplôme -->
+            <!-- Mode de réception de l'attestation -->
             <div class="cc-section-title">
-              <i class="fas fa-scroll"></i> Comment souhaitez-vous recevoir votre diplôme ?
+              <i class="fas fa-scroll"></i> Comment souhaitez-vous recevoir votre attestation de participation ?
             </div>
 
             <div class="cc-mode-choice">
@@ -204,7 +204,7 @@ import { environment } from '../../../environments/environment';
                 <div class="cc-mode-content">
                   <i class="fas fa-envelope-open-text"></i>
                   <strong>Par email</strong>
-                  <span>Diplôme numérique envoyé par email</span>
+                  <span>Attestation numérique envoyée par email</span>
                 </div>
               </label>
 
@@ -213,7 +213,7 @@ import { environment } from '../../../environments/environment';
                 <div class="cc-mode-content">
                   <i class="fab fa-whatsapp"></i>
                   <strong>Par WhatsApp</strong>
-                  <span>Diplôme numérique via WhatsApp</span>
+                  <span>Attestation numérique via WhatsApp</span>
                 </div>
               </label>
             </div>
@@ -267,7 +267,7 @@ import { environment } from '../../../environments/environment';
             </div>
             <div class="cc-recap-row">
               <i class="fas fa-calendar-alt"></i>
-              <span>Samedi 27 décembre 2026 — Maison de l'Île, Saint-Louis</span>
+              <span>Dimanche 27 décembre 2026 à 09h00 — Maison de l'Île, Saint-Louis</span>
             </div>
             <div class="cc-recap-row">
               <i [class]="recapData.present ? 'fas fa-user-check' : 'fas fa-user-friends'"></i>
@@ -278,7 +278,7 @@ import { environment } from '../../../environments/environment';
             </div>
             <div class="cc-recap-row">
               <i [class]="getModeIcon(recapData.mode_reception)"></i>
-              <span>Diplôme : {{ getModeLabel(recapData.mode_reception) }}</span>
+              <span>Attestation : {{ getModeLabel(recapData.mode_reception) }}</span>
             </div>
           </div>
 
@@ -294,7 +294,17 @@ import { environment } from '../../../environments/environment';
         <img src="assets/images/logo-penccum-ndongo.png" alt="Penccum Ndongo"
              onerror="this.style.display='none'" class="cc-footer-logo">
         <p>Concours de Poésie Inédit & Innovant · CP2i 2026</p>
-        <p>Pour toute question : <strong>contact&#64;penccumndongo.com</strong></p>
+        <p>
+          Pour toute question :
+          <a href="mailto:pencc.penccumndongo&#64;gmail.com" class="cc-footer-link">
+            <i class="fas fa-envelope"></i> pencc.penccumndongo&#64;gmail.com
+          </a>
+        </p>
+        <p>
+          <a href="https://wa.me/221768415414" target="_blank" rel="noopener" class="cc-footer-whatsapp">
+            <i class="fab fa-whatsapp"></i> Écrire sur WhatsApp
+          </a>
+        </p>
       </div>
 
     </div>
@@ -526,6 +536,18 @@ import { environment } from '../../../environments/environment';
     .cc-footer-logo { height: 32px; margin-bottom: 8px; opacity: .6; }
     .cc-footer p { margin: 4px 0; }
     .cc-footer strong { color: #6c757d; }
+    .cc-footer-link {
+      color: #0081c1; text-decoration: none; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .cc-footer-link:hover { text-decoration: underline; }
+    .cc-footer-whatsapp {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #25d366; color: white; padding: 6px 14px;
+      border-radius: 20px; font-size: 13px; font-weight: 600;
+      text-decoration: none; margin-top: 4px; transition: background .2s;
+    }
+    .cc-footer-whatsapp:hover { background: #1db954; }
   `]
 })
 export class ConfirmationCeremonieComponent implements OnInit {
@@ -589,28 +611,45 @@ export class ConfirmationCeremonieComponent implements OnInit {
 
     const email = this.emailForm.get('email')!.value;
 
-    // Vérifier si déjà confirmé
     this.http.get<any>(`${this.apiUrl}?action=check&email=${encodeURIComponent(email)}`)
       .subscribe({
         next: res => {
           this.emailLoading = false;
-          if (res.found) {
-            // Pré-remplir avec les données existantes
+
+          // Email non reconnu — bloquer
+          if (res.valid_participant === false) {
+            this.emailError = res.message || "Cette adresse email ne correspond à aucun participant de la 4e édition du CP2i.";
+            return;
+          }
+
+          // Pré-remplir les infos du participant depuis la base
+          if (res.participant) {
+            this.confirmForm.patchValue({
+              nom:       res.participant.nom       || '',
+              prenom:    res.participant.prenom    || '',
+              telephone: res.participant.telephone || '',
+              whatsapp:  res.participant.whatsapp  || ''
+            });
+          }
+
+          // Déjà confirmé — pré-remplir la confirmation existante
+          if (res.found && res.data) {
             const d = res.data;
             this.isDuplicate = true;
             this.confirmForm.patchValue({
               present:          !!d.present,
               representant_nom: d.representant_nom || '',
               representant_tel: d.representant_tel || '',
-              mode_reception:   d.mode_reception || 'physique',
-              commentaire:      d.commentaire || ''
+              mode_reception:   d.mode_reception   || 'physique',
+              commentaire:      d.commentaire      || ''
             });
           }
+
           this.step = 'form';
         },
         error: () => {
           this.emailLoading = false;
-          this.step = 'form'; // On laisse passer, le backend revalidera
+          this.emailError   = "Impossible de vérifier votre email. Veuillez réessayer.";
         }
       });
   }
@@ -680,9 +719,9 @@ export class ConfirmationCeremonieComponent implements OnInit {
 
   getModeLabel(mode: string): string {
     const labels: Record<string, string> = {
-      physique:  'Remis en main propre lors de la cérémonie',
-      email:     'Envoyé par email',
-      whatsapp:  'Envoyé par WhatsApp'
+      physique:  'Remise en main propre lors de la cérémonie',
+      email:     'Attestation numérique envoyée par email',
+      whatsapp:  'Attestation numérique envoyée par WhatsApp'
     };
     return labels[mode] || mode;
   }
