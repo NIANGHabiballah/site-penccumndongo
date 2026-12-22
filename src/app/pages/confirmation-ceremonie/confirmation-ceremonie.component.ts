@@ -183,40 +183,32 @@ import { environment } from '../../../environments/environment';
             </div>
 
             <!-- Mode de réception de l'attestation -->
-            <div class="cc-section-title">
-              <i class="fas fa-scroll"></i> Comment souhaitez-vous recevoir votre attestation de participation ?
-            </div>
+            <!-- Mode de réception de l'attestation : uniquement si absent -->
+            <ng-container *ngIf="confirmForm.get('present')?.value === false">
+              <div class="cc-section-title">
+                <i class="fas fa-scroll"></i> Comment souhaitez-vous recevoir votre attestation de participation ?
+              </div>
 
-            <div class="cc-mode-choice">
-              <label class="cc-mode-card" [class.selected]="confirmForm.get('mode_reception')?.value === 'physique'"
-                     [class.disabled]="confirmForm.get('present')?.value === false && !f['representant_nom'].value">
-                <input type="radio" formControlName="mode_reception" value="physique"
-                       [attr.disabled]="null">
-                <div class="cc-mode-content">
-                  <i class="fas fa-award"></i>
-                  <strong>En main propre</strong>
-                  <span>Remis lors de la cérémonie</span>
-                </div>
-              </label>
+              <div class="cc-mode-choice">
+                <label class="cc-mode-card" [class.selected]="confirmForm.get('mode_reception')?.value === 'email'">
+                  <input type="radio" formControlName="mode_reception" value="email">
+                  <div class="cc-mode-content">
+                    <i class="fas fa-envelope-open-text"></i>
+                    <strong>Par email</strong>
+                    <span>Attestation numérique envoyée par email</span>
+                  </div>
+                </label>
 
-              <label class="cc-mode-card" [class.selected]="confirmForm.get('mode_reception')?.value === 'email'">
-                <input type="radio" formControlName="mode_reception" value="email">
-                <div class="cc-mode-content">
-                  <i class="fas fa-envelope-open-text"></i>
-                  <strong>Par email</strong>
-                  <span>Attestation numérique envoyée par email</span>
-                </div>
-              </label>
-
-              <label class="cc-mode-card" [class.selected]="confirmForm.get('mode_reception')?.value === 'whatsapp'">
-                <input type="radio" formControlName="mode_reception" value="whatsapp">
-                <div class="cc-mode-content">
-                  <i class="fab fa-whatsapp"></i>
-                  <strong>Par WhatsApp</strong>
-                  <span>Attestation numérique via WhatsApp</span>
-                </div>
-              </label>
-            </div>
+                <label class="cc-mode-card" [class.selected]="confirmForm.get('mode_reception')?.value === 'whatsapp'">
+                  <input type="radio" formControlName="mode_reception" value="whatsapp">
+                  <div class="cc-mode-content">
+                    <i class="fab fa-whatsapp"></i>
+                    <strong>Par WhatsApp</strong>
+                    <span>Attestation numérique via WhatsApp</span>
+                  </div>
+                </label>
+              </div>
+            </ng-container>
 
             <!-- Commentaire libre -->
             <div class="cc-field cc-mt">
@@ -586,15 +578,22 @@ export class ConfirmationCeremonieComponent implements OnInit {
       commentaire:      ['']
     });
 
-    // Validation conditionnelle du représentant
+    // Validation conditionnelle du représentant + mode de réception
     this.confirmForm.get('present')?.valueChanges.subscribe(present => {
-      const repCtrl = this.confirmForm.get('representant_nom');
+      const repCtrl  = this.confirmForm.get('representant_nom');
+      const modeCtrl = this.confirmForm.get('mode_reception');
       if (!present) {
         repCtrl?.setValidators(Validators.required);
+        // Si pas de mode choisi, forcer email par défaut
+        if (modeCtrl?.value === 'physique') {
+          modeCtrl?.setValue('email');
+        }
       } else {
         repCtrl?.clearValidators();
         repCtrl?.setValue('');
         this.confirmForm.get('representant_tel')?.setValue('');
+        // Présent en personne → toujours physique
+        modeCtrl?.setValue('physique');
       }
       repCtrl?.updateValueAndValidity();
     });
