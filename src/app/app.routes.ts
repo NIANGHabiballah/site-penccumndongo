@@ -43,6 +43,7 @@ import { VerifyCertificateComponent } from './pages/verify-certificate/verify-ce
 import { PresencePencboostComponent } from './pages/presence-pencboost/presence-pencboost.component';
 import { AdminFormationsComponent } from './pages/admin-formations/admin-formations.component';
 import { GestionFinanciereComponent } from './pages/gestion-financiere/gestion-financiere.component';
+import { ConfirmationCeremonieComponent } from './pages/confirmation-ceremonie/confirmation-ceremonie.component';
 
 export const routes: Routes = [
   { path: '', component: AccueilComponent },
@@ -106,6 +107,9 @@ export const routes: Routes = [
 
   // Formulaire de présence Penc'Boost (lien public par module)
   { path: 'presence/:module', component: PresencePencboostComponent },
+
+  // Confirmation de présence — Cérémonie CP2i (lien public, sans connexion)
+  { path: 'confirmation-ceremonie', component: ConfirmationCeremonieComponent },
 
   // Interface admin formations (Penc'Boost + Infographie)
   { path: 'admin-formations', component: AdminFormationsComponent },
