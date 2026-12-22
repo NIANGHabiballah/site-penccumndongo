@@ -89,18 +89,18 @@ import { environment } from '../../../environments/environment';
 
             <!-- Infos personnelles -->
             <div class="cc-section-title">
-              <i class="fas fa-user"></i> Vos informations
+              Vos informations
             </div>
 
             <div class="cc-row">
               <div class="cc-field">
-                <label for="prenom"><i class="fas fa-id-card"></i> Prénom *</label>
+                <label for="prenom">Prénom *</label>
                 <input id="prenom" type="text" formControlName="prenom" placeholder="Votre prénom"
                        [class.invalid]="f['prenom'].touched && f['prenom'].invalid">
                 <div class="cc-error" *ngIf="f['prenom'].touched && f['prenom'].invalid">Prénom requis.</div>
               </div>
               <div class="cc-field">
-                <label for="nom"><i class="fas fa-id-card"></i> Nom *</label>
+                <label for="nom">Nom *</label>
                 <input id="nom" type="text" formControlName="nom" placeholder="Votre nom"
                        [class.invalid]="f['nom'].touched && f['nom'].invalid">
                 <div class="cc-error" *ngIf="f['nom'].touched && f['nom'].invalid">Nom requis.</div>
@@ -109,20 +109,20 @@ import { environment } from '../../../environments/environment';
 
             <div class="cc-row">
               <div class="cc-field">
-                <label for="telephone"><i class="fas fa-phone"></i> Téléphone *</label>
+                <label for="telephone">Téléphone *</label>
                 <input id="telephone" type="tel" formControlName="telephone" placeholder="77 000 00 00"
                        [class.invalid]="f['telephone'].touched && f['telephone'].invalid">
                 <div class="cc-error" *ngIf="f['telephone'].touched && f['telephone'].invalid">Téléphone requis.</div>
               </div>
               <div class="cc-field">
-                <label for="whatsapp"><i class="fab fa-whatsapp"></i> WhatsApp <span class="cc-optional">(optionnel)</span></label>
+                <label for="whatsapp">WhatsApp <span class="cc-optional">(optionnel)</span></label>
                 <input id="whatsapp" type="tel" formControlName="whatsapp" placeholder="77 000 00 00 (si différent)">
               </div>
             </div>
 
             <!-- Présence -->
             <div class="cc-section-title">
-              <i class="fas fa-calendar-check"></i> Serez-vous présent(e) ?
+              Serez-vous présent(e) ?
             </div>
 
             <div class="cc-presence-choice">
@@ -161,7 +161,6 @@ import { environment } from '../../../environments/environment';
               <div class="cc-row">
                 <div class="cc-field">
                   <label for="representant_nom">
-                    <i class="fas fa-user-friends"></i>
                     Nom complet du représentant *
                   </label>
                   <input id="representant_nom" type="text" formControlName="representant_nom"
@@ -173,7 +172,6 @@ import { environment } from '../../../environments/environment';
                 </div>
                 <div class="cc-field">
                   <label for="representant_tel">
-                    <i class="fas fa-phone"></i>
                     Téléphone du représentant <span class="cc-optional">(optionnel)</span>
                   </label>
                   <input id="representant_tel" type="tel" formControlName="representant_tel"
@@ -186,7 +184,7 @@ import { environment } from '../../../environments/environment';
             <!-- Mode de réception de l'attestation : uniquement si absent -->
             <ng-container *ngIf="confirmForm.get('present')?.value === false">
               <div class="cc-section-title">
-                <i class="fas fa-scroll"></i> Comment souhaitez-vous recevoir votre attestation de participation ?
+                Comment souhaitez-vous recevoir votre attestation de participation ?
               </div>
 
               <div class="cc-mode-choice">
@@ -213,7 +211,7 @@ import { environment } from '../../../environments/environment';
             <!-- Commentaire libre -->
             <div class="cc-field cc-mt">
               <label for="commentaire">
-                <i class="fas fa-comment-alt"></i> Message libre <span class="cc-optional">(optionnel)</span>
+                Message libre <span class="cc-optional">(optionnel)</span>
               </label>
               <textarea id="commentaire" formControlName="commentaire" rows="3"
                         placeholder="Un message pour l'équipe organisatrice..."></textarea>
@@ -320,8 +318,8 @@ import { environment } from '../../../environments/environment';
     .cc-logo { height: 56px; margin-bottom: 20px; }
     .cc-badge {
       display: inline-flex; align-items: center; gap: 8px;
-      background: rgba(254,122,18,.2); border: 1px solid rgba(254,122,18,.5);
-      color: #fe7a12; padding: 6px 16px; border-radius: 20px;
+      background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.55);
+      color: #fff; padding: 6px 16px; border-radius: 20px;
       font-size: 13px; font-weight: 600; margin-bottom: 20px;
     }
     .cc-title {
@@ -338,7 +336,7 @@ import { environment } from '../../../environments/environment';
       font-size: 14px;
     }
     .cc-event-item i { color: #fe7a12; }
-    .cc-subtitle { color: #adb5bd; font-size: 15px; line-height: 1.6; margin: 0; }
+    .cc-subtitle { color: #fff; font-size: 15px; line-height: 1.6; margin: 0; }
 
     /* ── Container ─────────────────────────────────────────── */
     .cc-container {

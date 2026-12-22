@@ -1,0 +1,41 @@
+2026-12-22T17:05:33Z - Vérification du déploiement dashboard CP2i
+
+Résultat:
+- Build local présent: dist/penccumndongo/browser
+- Bundle local référencé par index.html: main-IHFKA7GG.js
+- Section "confirmations-ceremonie" présente dans le bundle local: OUI
+- Bundle live référencé par https://penccumndongo.com/: main-WFZCUES4.js
+- Section "confirmations-ceremonie" présente dans le bundle live: NON
+
+Diagnostic:
+- La section Cérémonie 27/12 existe dans le code source actuel.
+- Le nouveau build Angular contient cette section.
+- Le serveur affiche encore l'ancien bundle Angular.
+- Le fichier index.html du serveur pointe vers main-WFZCUES4.js.
+- Le nouveau index.html local pointe vers main-IHFKA7GG.js.
+
+Action requise:
+- Upload du contenu de dist/penccumndongo/browser vers public_html.
+- Remplacer index.html et main-IHFKA7GG.js sur le serveur.
+- Conserver les fichiers PHP du serveur.
+- Recharger avec Ctrl+F5 ou Cmd+Shift+R.
+
+2026-12-22T17:13:11Z - Nouvelle vérification après upload
+
+Résultat:
+- Le nouveau bundle main-IHFKA7GG.js est bien présent sur le serveur: OUI
+- La racine https://penccumndongo.com/ pointe encore vers main-WFZCUES4.js: OUI
+- Last-Modified de la racine live: 2026-12-22 01:35:54 GMT
+- Last-Modified du nouveau bundle live: 2026-12-22 17:09:20 GMT
+
+Diagnostic précis:
+- L'upload a ajouté le nouveau bundle.
+- L'index.html de la racine n'a pas été remplacé ou n'a pas été pris en compte.
+- Le serveur conserve donc l'ancien index.html, qui référence l'ancien bundle.
+- Un simple rechargement navigateur ne peut pas corriger ce problème.
+
+Action requise:
+- Uploader explicitement dist/penccumndongo/browser/index.html vers public_html/index.html.
+- Vérifier que public_html/index.html référence main-IHFKA7GG.js.
+- Purger le cache CDN/Hostinger après l'upload.
+- Recharger avec Ctrl+F5 ou Cmd+Shift+R.
